@@ -1,4 +1,4 @@
-# Welcome to SimpleDiscordDotNet v1.4.4
+# Welcome to SimpleDiscordDotNet v1.5.0
 
 A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct access to Discord API v10 (REST + Gateway).
 
@@ -11,6 +11,7 @@ A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct 
 - **[Installation](Installation)** - NuGet and source reference setup
 - **[Examples](Examples)** - Easy-to-follow examples for beginners
 - **[API Reference](API-Reference)** - Complete API documentation
+- **[Discord Community](https://discord.gg/2KrUPCgh)** - Join our Discord server for support and discussions
 
 ## 📦 Installation
 
@@ -136,7 +137,7 @@ SimpleDiscordDotNet is designed with these principles:
 5. **AOT Ready** - Compatible with Native AOT compilation with 100% zero reflection
 6. **Well Documented** - Every public method has XML docs with examples
 
-## 🆕 What's New in v1.4.4
+## 🆕 What's New in v1.5.0
 
 ### Advanced Components & Select Menus
 Full support for advanced Discord component features:
