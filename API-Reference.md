@@ -234,7 +234,7 @@ Task UpdateMessageAsync(string content, IEnumerable<IComponent>? components = nu
 string? GetSelectedValue()                          // Get first selected value from select menu
 IReadOnlyList<string> SelectedValues { get; }       // All selected values
 
-// 🆕 v1.4.4: Resolved entity access
+// 🆕 v1.5.0: Resolved entity access
 IEnumerable<DiscordUser> GetResolvedUsers()         // All users from user select
 IEnumerable<DiscordMember> GetResolvedMembers()     // All members from user select
 IEnumerable<DiscordRole> GetResolvedRoles()         // All roles from role select
@@ -318,7 +318,7 @@ Task DeleteAsync()
 Task ModifyAsync(string name = null, string topic = null, int? position = null)
 ```
 
-**🆕 v1.4.4: Message Operations:**
+**🆕 v1.5.0: Message Operations:**
 ```csharp
 Task<IEnumerable<DiscordMessage>> GetMessagesAsync(int limit, string? before = null, string? after = null)
 Task BulkDeleteMessagesAsync(int count)  // Delete 2-100 recent messages (< 14 days old)
@@ -553,7 +553,7 @@ MessageBuilder WithSelect(string customId, params SelectOption[] options)
 MessageBuilder WithComponents(params IComponent[] components)
 ```
 
-**🆕 v1.4.4: File Attachments:**
+**🆕 v1.5.0: File Attachments:**
 ```csharp
 MessageBuilder AddFile(string fileName, byte[] data)
 MessageBuilder AddFile(string fileName, ReadOnlyMemory<byte> data)
@@ -646,7 +646,7 @@ var mentionSelect = new MentionableSelect("mention_select",
     placeholder: "Select users or roles...");
 ```
 
-### 🆕 v1.4.4: SelectDefaultValue
+### 🆕 v1.5.0: SelectDefaultValue
 
 Pre-populate entity select menus:
 
@@ -747,6 +747,19 @@ event EventHandler<BanEvent>? BanRemoved
 ```csharp
 event EventHandler<BotUserEvent>? BotUserUpdated
 event EventHandler<DirectMessageEvent>? DirectMessageReceived
+```
+
+#### Other Gateway Events
+
+```csharp
+event EventHandler<GuildEmojisUpdateEvent>? GuildEmojisUpdated
+event EventHandler<VoiceStateUpdateEvent>? VoiceStateUpdated
+event EventHandler<PresenceUpdateEvent>? PresenceUpdated
+event EventHandler<TypingStartEvent>? TypingStarted
+event EventHandler<WebhooksUpdateEvent>? WebhooksUpdated
+event EventHandler<InviteCreateEvent>? InviteCreated
+event EventHandler<InviteDeleteEvent>? InviteDeleted
+event EventHandler<GuildIntegrationsUpdateEvent>? GuildIntegrationsUpdated
 ```
 
 ## Enums
