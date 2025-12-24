@@ -1,0 +1,772 @@
+# Commands
+
+SimpleDiscordNet provides a powerful command system with automatic registration and source generation.
+
+## Quick Start
+
+Create a command class:
+
+```csharp
+using SimpleDiscordNet.Commands;
+
+[SlashCommand("hello", "Says hello")]
+public class HelloCommand
+{
+    public async Task ExecuteAsync(InteractionContext context)
+    {
+        await context.RespondAsync("Hello, World!");
+    }
+}
+```
+
+Register commands:
+
+```csharp
+var commandService = new CommandService(bot);
+commandService.RegisterCommands(Assembly.GetExecutingAssembly());
+await commandService.SyncCommandsAsync();
+```
+
+## Command Attributes
+
+### SlashCommand
+
+Define a slash command:
+
+```csharp
+[SlashCommand("ping", "Check bot latency")]
+public class PingCommand
+{
+    public async Task ExecuteAsync(InteractionContext context)
+    {
+        await context.RespondAsync($"Pong! Latency: {context.Bot.Latency}ms");
+    }
+}
+```
+
+### SlashCommandGroup
+
+Create command groups:
+
+```csharp
+[SlashCommandGroup("admin", "Admin commands")]
+public class AdminCommands
+{
+    [SlashCommand("ban", "Ban a user")]
+    public async Task BanAsync(InteractionContext context, User user, string reason)
+    {
+        // Ban logic
+        await context.RespondAsync($"Banned {user.Username}");
+    }
+
+    [SlashCommand("kick", "Kick a user")]
+    public async Task KickAsync(InteractionContext context, User user)
+    {
+        // Kick logic
+        await context.RespondAsync($"Kicked {user.Username}");
+    }
+}
+```
+
+## Command Parameters
+
+Commands support automatic parameter binding. The `[CommandOption]` attribute is **optional** (added in v1.4.3) but recommended for customization:
+
+```csharp
+// With [CommandOption] - recommended for custom descriptions and constraints
+[SlashCommand("profile", "Update your profile")]
+public async Task ProfileAsync(
+    InteractionContext ctx,
+    [CommandOption("name", "Your display name")]
+    string name,
+    [CommandOption("age", "Your age")]
+    int age)
+{
+    await ctx.RespondAsync($"Profile updated: {name}, {age} years old");
+}
+
+// Without [CommandOption] - parameters auto-detected from method signature (v1.4.3+)
+[SlashCommand("ban", "Ban a user")]
+public async Task BanAsync(InteractionContext ctx, ulong userId, string reason)
+{
+    await ctx.RespondAsync($"Banned user {userId}: {reason}");
+}
+```
+
+### Supported Parameter Types
+
+- `string` - Text input
+- `int`, `long`, `ulong` - Integer numbers (ulong support added in v1.4.3)
+- `double`, `float` - Decimal numbers
+- `bool` - True/false
+- `User` - Discord user (resolved from cache)
+- `Channel` - Discord channel (resolved from cache)
+- `Role` - Discord role (resolved from cache)
+
+**Note:** When using `ulong` for Discord IDs (user IDs, role IDs, etc.), the source generator automatically maps them to Discord's integer type.
+
+### Parameter Constraints
+
+Add validation constraints to your parameters:
+
+#### String Constraints
+
+```csharp
+[SlashCommand("register", "Register with a username")]
+public async Task RegisterAsync(
+    InteractionContext ctx,
+    [CommandOption("username", "Choose a username", MinLength = 3, MaxLength = 20)]
+    string username)
+{
+    await ctx.RespondAsync($"Registered as {username}");
+}
+```
+
+#### Numeric Constraints
+
+```csharp
+[SlashCommand("setage", "Set your age")]
+public async Task SetAgeAsync(
+    InteractionContext ctx,
+    [CommandOption("age", "Your age", MinValue = 13, MaxValue = 120)]
+    int age)
+{
+    await ctx.RespondAsync($"Age set to {age}");
+}
+```
+
+#### Channel Type Filtering
+
+```csharp
+[SlashCommand("announce", "Send announcement")]
+public async Task AnnounceAsync(
+    InteractionContext ctx,
+    [CommandOption("channel", "Text channel for announcement", ChannelTypes = "0")]
+    Channel channel,
+    [CommandOption("message", "Announcement message")]
+    string message)
+{
+    // ChannelTypes: "0" = GUILD_TEXT, "2" = GUILD_VOICE, etc.
+    await ctx.RespondAsync($"Announcement sent to {channel.Name}");
+}
+```
+
+### Choices (Dropdown Menus)
+
+Provide predefined choices for users. You can use either the inline format or separate attributes:
+
+#### Inline Format
+
+```csharp
+[SlashCommand("order", "Order a drink")]
+public async Task OrderAsync(
+    InteractionContext ctx,
+    [CommandOption("size", "Drink size", Choices = "Small:S,Medium:M,Large:L,Extra Large:XL")]
+    string size,
+    [CommandOption("quantity", "Number of drinks", Choices = "One:1,Two:2,Three:3,Four:4")]
+    int quantity)
+{
+    await ctx.RespondAsync($"Ordered {quantity} {size} drink(s)");
+}
+```
+
+Format: `"Display Name:value,Display Name 2:value2"`
+
+#### Attribute Format (Recommended for Readability)
+
+```csharp
+[SlashCommand("greet", "Greet someone")]
+public async Task GreetAsync(
+    InteractionContext ctx,
+    [CommandOption("name", "Name to greet")]
+    string name,
+    [CommandOption("style", "Greeting style")]
+    [CommandChoice("Formal", "formal")]
+    [CommandChoice("Casual", "casual")]
+    [CommandChoice("Enthusiastic", "enthusiastic")]
+    string style = "casual",
+    [CommandOption("ephemeral", "Make the response visible only to you")]
+    bool ephemeral = false)
+{
+    await ctx.RespondAsync($"Hello {name}! (Style: {style})", ephemeral: ephemeral);
+}
+```
+
+**Note:** Limited to 25 choices maximum per option. `[CommandChoice]` attributes take precedence over the `Choices` property if both are specified.
+
+### Autocomplete
+
+Enable autocomplete for dynamic options:
+
+```csharp
+[SlashCommand("search", "Search the database")]
+public async Task SearchAsync(
+    InteractionContext ctx,
+    [CommandOption("query", "Search query", Autocomplete = true)]
+    string query)
+{
+    // Note: You'll need to handle AUTOCOMPLETE interactions separately
+    await ctx.RespondAsync($"Searching for: {query}");
+}
+```
+
+**Note:** Autocomplete requires implementing an autocomplete interaction handler (see Events documentation).
+
+### Optional Parameters
+
+Use nullable types or default values for optional parameters:
+
+```csharp
+[SlashCommand("greet", "Greet someone")]
+public async Task GreetAsync(
+    InteractionContext ctx,
+    [CommandOption("name", "Person to greet")]
+    string? name = null,
+    [CommandOption("emoji", "Add an emoji")]
+    bool addEmoji = false)
+{
+    string greeting = name != null ? $"Hello, {name}!" : "Hello!";
+    if (addEmoji) greeting += " 👋";
+    await ctx.RespondAsync(greeting);
+}
+```
+
+### Required vs Optional
+
+Parameters are required by default unless:
+- They have a default value
+- They are nullable (`string?`, `int?`, `User?`)
+- Explicitly marked with `Required = false`
+
+```csharp
+[CommandOption("optional", "Optional parameter", Required = false)]
+string? optionalParam
+```
+
+## Defer Responses
+
+Use `[Defer]` for long-running commands:
+
+```csharp
+[SlashCommand("process", "Process data")]
+[Defer]
+public class ProcessCommand
+{
+    public async Task ExecuteAsync(InteractionContext context)
+    {
+        // Long-running operation
+        await Task.Delay(5000);
+
+        // Respond after deferring
+        await context.EditResponseAsync("Processing complete!");
+    }
+}
+```
+
+### Defer Options
+
+```csharp
+[Defer(ephemeral: true)] // Defer with ephemeral response
+```
+
+## Context Object
+
+The `InteractionContext` provides access to all interaction-related data:
+
+### Core Properties
+
+- `InteractionId` - Unique interaction identifier
+- `InteractionToken` - Token for followup messages
+- `ApplicationId` - Bot's application ID
+- `GuildId` - Guild ID (if in guild, otherwise null)
+- `ChannelId` - Channel ID where interaction occurred
+
+### 🆕 v1.4.0: Direct Entity Access
+
+**Member and Guild objects are now provided directly without cache lookups:**
+
+```csharp
+[SlashCommand("whoami", "Get your info")]
+public async Task WhoAmIAsync(InteractionContext ctx)
+{
+    // Direct access to Member - no cache lookup needed!
+    DiscordMember? member = ctx.Member;
+    if (member is not null)
+    {
+        string username = member.User.Username;
+        ulong[] roles = member.Roles;
+        string? nickname = member.Nick;
+
+        await ctx.RespondAsync($"You are {username} (Nick: {nickname ?? "None"}), {roles.Length} roles");
+    }
+
+    // Direct access to Guild - no cache lookup needed!
+    DiscordGuild? guild = ctx.Guild;
+    if (guild is not null)
+    {
+        await ctx.RespondAsync($"In guild: {guild.Name}");
+    }
+}
+```
+
+### Cache-Based Properties
+
+- `Channel` - Current channel (from cache)
+
+**Note:** Member and Guild are null for DM interactions.
+
+## Response Methods
+
+### Basic Responses
+
+```csharp
+// Simple text response
+await context.RespondAsync("Hello!");
+
+// Ephemeral response (only user can see)
+await context.RespondAsync("Secret message", ephemeral: true);
+
+// Response with embed
+await context.RespondAsync(embed: myEmbed);
+```
+
+### Editing Responses
+
+```csharp
+// Edit deferred response
+await context.EditResponseAsync("Updated message");
+
+// Edit with embed
+await context.EditResponseAsync(embed: newEmbed);
+```
+
+### Follow-up Messages
+
+```csharp
+// Send follow-up
+await context.FollowUpAsync("Additional message");
+```
+
+## Source Generation
+
+SimpleDiscordNet uses source generators to create optimal command registration code:
+
+```csharp
+// Generated code handles:
+// - Command metadata
+// - Parameter parsing
+// - Type conversion
+// - Error handling
+```
+
+The generator runs at compile time, ensuring:
+- Zero reflection overhead
+- Type-safe parameter handling
+- Compile-time validation
+
+## Guild vs Global Commands
+
+### Global Commands
+
+```csharp
+// Sync to all guilds (can take up to 1 hour)
+await commandService.SyncCommandsAsync();
+```
+
+### Guild Commands
+
+```csharp
+// Sync to specific guild (instant)
+await commandService.SyncCommandsAsync(guildId: 123456789);
+```
+
+**Recommendation:** Use guild commands during development for instant updates.
+
+## Command Permissions
+
+Check permissions in your command:
+
+```csharp
+[SlashCommand("ban", "Ban a user")]
+public class BanCommand
+{
+    public async Task ExecuteAsync(InteractionContext context, User user)
+    {
+        if (!context.Member.Permissions.HasFlag(PermissionFlags.BanMembers))
+        {
+            await context.RespondAsync("You don't have permission!", ephemeral: true);
+            return;
+        }
+
+        // Ban logic
+    }
+}
+```
+
+## Error Handling
+
+Handle errors gracefully:
+
+```csharp
+public async Task ExecuteAsync(InteractionContext context)
+{
+    try
+    {
+        // Command logic
+    }
+    catch (Exception ex)
+    {
+        await context.RespondAsync($"Error: {ex.Message}", ephemeral: true);
+    }
+}
+```
+
+## Component Handlers
+
+Handle button clicks, select menus, and modal submissions with attribute-based handlers.
+
+### Basic Component Handler
+
+```csharp
+using SimpleDiscordNet.Commands;
+using SimpleDiscordNet.Primitives;
+
+public class MyHandlers
+{
+    [ComponentHandler("my_button")]
+    public async Task HandleButtonAsync(InteractionContext ctx)
+    {
+        await ctx.RespondAsync("Button clicked!");
+    }
+
+    [ComponentHandler("my_select")]
+    public async Task HandleSelectAsync(InteractionContext ctx)
+    {
+        string? value = ctx.GetSelectedValue();
+        await ctx.RespondAsync($"Selected: {value}");
+    }
+}
+```
+
+### 🆕 Specialized Handler Attributes
+
+Use type-specific attributes for better code organization and automatic component type filtering:
+
+```csharp
+[ButtonHandler("approve_button")]
+public async Task ApproveAsync(InteractionContext ctx)
+{
+    await ctx.RespondAsync("✅ Approved!");
+}
+
+[ButtonHandler("deny_button")]
+public async Task DenyAsync(InteractionContext ctx)
+{
+    await ctx.RespondAsync("❌ Denied!");
+}
+
+[UserSelectHandler("pick_users")]
+public async Task HandleUserSelectionAsync(InteractionContext ctx)
+{
+    var users = ctx.GetResolvedUsers();
+    foreach (var user in users)
+    {
+        await ctx.FollowupAsync($"Selected user: {user.Username}");
+    }
+}
+
+[RoleSelectHandler("pick_roles")]
+public async Task HandleRoleSelectionAsync(InteractionContext ctx)
+{
+    var roles = ctx.GetResolvedRoles();
+    foreach (var role in roles)
+    {
+        await ctx.FollowupAsync($"Selected role: {role.Name}");
+    }
+}
+
+[ChannelSelectHandler("pick_channel")]
+public async Task HandleChannelSelectionAsync(InteractionContext ctx)
+{
+    var channels = ctx.GetResolvedChannels();
+    foreach (var channel in channels)
+    {
+        await ctx.FollowupAsync($"Selected channel: {channel.Name}");
+    }
+}
+```
+
+**Available Handler Attributes:**
+- `[ButtonHandler]` - Button interactions
+- `[SelectMenuHandler]` - String select menus
+- `[UserSelectHandler]` - User select menus
+- `[RoleSelectHandler]` - Role select menus
+- `[ChannelSelectHandler]` - Channel select menus
+- `[MentionableSelectHandler]` - Mentionable select menus
+
+### Prefix Matching
+
+Match any custom_id that starts with a prefix:
+
+```csharp
+[ComponentHandler("page_", prefix: true)]
+public async Task HandlePaginationAsync(InteractionContext ctx)
+{
+    string? customId = ctx.CustomId; // e.g., "page_1", "page_2", "page_3"
+    // Parse page number from custom_id
+    await ctx.UpdateMessageAsync($"Showing page {customId}");
+}
+```
+
+### Creating Components
+
+#### Buttons
+
+```csharp
+using SimpleDiscordNet.Primitives;
+
+var message = new MessageBuilder()
+    .WithContent("Choose an option:")
+    .WithButton("Approve", "approve_button", style: 3) // Green
+    .WithButton("Deny", "deny_button", style: 4);      // Red
+
+await ctx.RespondAsync(message);
+```
+
+**Button Styles:**
+- `1` - Primary (Blurple)
+- `2` - Secondary (Grey)
+- `3` - Success (Green)
+- `4` - Danger (Red)
+- `5` - Link (requires URL)
+
+#### Select Menus
+
+**String Select Menu:**
+
+```csharp
+var options = new[]
+{
+    new SelectOption("Option 1", "value1", description: "First option"),
+    new SelectOption("Option 2", "value2", description: "Second option"),
+    new SelectOption("Option 3", "value3", description: "Third option")
+};
+
+var select = new StringSelect("my_select", options, placeholder: "Choose one...");
+
+var message = new MessageBuilder()
+    .WithContent("Make your choice:")
+    .WithComponents(select);
+
+await ctx.RespondAsync(message);
+```
+
+**User Select Menu:**
+
+```csharp
+var userSelect = new UserSelect(
+    "pick_users",
+    placeholder: "Select users...",
+    min: 1,
+    max: 5
+);
+
+await ctx.RespondAsync(new MessageBuilder()
+    .WithContent("Select team members:")
+    .WithComponents(userSelect));
+```
+
+**Role Select Menu:**
+
+```csharp
+var roleSelect = new RoleSelect(
+    "pick_roles",
+    placeholder: "Select roles...",
+    min: 1,
+    max: 3
+);
+
+await ctx.RespondAsync(new MessageBuilder()
+    .WithContent("Select roles to assign:")
+    .WithComponents(roleSelect));
+```
+
+**Channel Select Menu:**
+
+```csharp
+using SimpleDiscordNet.Entities;
+
+var channelSelect = new ChannelSelect(
+    "pick_channel",
+    channelTypes: new[] { ChannelType.GuildText, ChannelType.GuildAnnouncement },
+    placeholder: "Select a channel..."
+);
+
+await ctx.RespondAsync(new MessageBuilder()
+    .WithContent("Choose announcement channel:")
+    .WithComponents(channelSelect));
+```
+
+### 🆕 Default Values for Select Menus
+
+Pre-populate select menus with default selections:
+
+```csharp
+using SimpleDiscordNet.Primitives;
+
+var userSelect = new UserSelect(
+    "edit_team",
+    placeholder: "Edit team members...",
+    defaultValues: new[]
+    {
+        SelectDefaultValue.User(userId1),
+        SelectDefaultValue.User(userId2)
+    }
+);
+
+var roleSelect = new RoleSelect(
+    "edit_roles",
+    placeholder: "Edit roles...",
+    defaultValues: new[]
+    {
+        SelectDefaultValue.Role(moderatorRoleId),
+        SelectDefaultValue.Role(helperRoleId)
+    }
+);
+```
+
+### 🆕 Accessing Resolved Entities
+
+When users select from entity select menus (user, role, channel), Discord provides resolved entity data:
+
+```csharp
+[UserSelectHandler("pick_moderators")]
+public async Task HandleModeratorSelectionAsync(InteractionContext ctx)
+{
+    // Get all selected users with full user data
+    var users = ctx.GetResolvedUsers();
+
+    // Get members (includes roles and guild-specific data)
+    var members = ctx.GetResolvedMembers();
+
+    foreach (var member in members)
+    {
+        string username = member.User.Username;
+        string nickname = member.Nick ?? "No nickname";
+        ulong[] roles = member.Roles;
+
+        await ctx.FollowupAsync($"Selected: {username} ({nickname}) with {roles.Length} roles");
+    }
+}
+
+[RoleSelectHandler("assign_roles")]
+public async Task HandleRoleAssignmentAsync(InteractionContext ctx)
+{
+    var roles = ctx.GetResolvedRoles();
+
+    foreach (var role in roles)
+    {
+        await ctx.FollowupAsync($"Role: {role.Name} (Color: {role.Color})");
+    }
+}
+
+[ChannelSelectHandler("setup_channels")]
+public async Task HandleChannelSetupAsync(InteractionContext ctx)
+{
+    var channels = ctx.GetResolvedChannels();
+
+    foreach (var channel in channels)
+    {
+        string type = channel.ChannelType switch
+        {
+            ChannelType.GuildText => "Text",
+            ChannelType.GuildVoice => "Voice",
+            ChannelType.GuildAnnouncement => "Announcement",
+            _ => "Other"
+        };
+
+        await ctx.FollowupAsync($"Channel: {channel.Name} (Type: {type})");
+    }
+}
+```
+
+**Helper Methods:**
+- `GetResolvedUsers()` - All selected users
+- `GetResolvedMembers()` - All selected members (guild context)
+- `GetResolvedRoles()` - All selected roles
+- `GetResolvedChannels()` - All selected channels
+- `GetResolvedUser(id)` - Specific user by ID
+- `GetResolvedMember(id)` - Specific member by ID
+- `GetResolvedRole(id)` - Specific role by ID
+- `GetResolvedChannel(id)` - Specific channel by ID
+- `IsSelectMenu()` - Check if interaction is a select menu
+- `IsButton()` - Check if interaction is a button
+
+### Updating Messages
+
+Update the original message in response to a button/select interaction:
+
+```csharp
+[ButtonHandler("toggle")]
+public async Task HandleToggleAsync(InteractionContext ctx)
+{
+    var newButton = new Button("Toggled!", "toggle", style: 3);
+
+    await ctx.UpdateMessageAsync(
+        "Status: Enabled ✅",
+        components: new[] { newButton }
+    );
+}
+```
+
+### Modals
+
+Open a modal dialog:
+
+```csharp
+[ButtonHandler("open_form")]
+public async Task OpenFormAsync(InteractionContext ctx)
+{
+    await ctx.OpenModalAsync(
+        "feedback_modal",
+        "Feedback Form",
+        new ActionRow(new TextInput("feedback", "Your feedback", style: 2))
+    );
+}
+
+[ComponentHandler("feedback_modal")]
+public async Task HandleFeedbackAsync(InteractionContext ctx)
+{
+    string? feedback = ctx.GetModalValue("feedback");
+    await ctx.RespondAsync($"Thanks for your feedback: {feedback}");
+}
+```
+
+### Registering Component Handlers
+
+Register handlers the same way as slash commands:
+
+```csharp
+var componentService = new ComponentService(bot);
+componentService.RegisterHandlers(Assembly.GetExecutingAssembly());
+```
+
+Component handlers work automatically once registered - no additional configuration needed!
+
+## Best Practices
+
+1. **Use descriptive names and descriptions** - Help users understand commands
+2. **Defer long operations** - Prevent interaction timeouts
+3. **Use ephemeral responses for errors** - Don't clutter channels
+4. **Validate permissions** - Check user permissions before executing
+5. **Handle errors** - Always catch and report errors gracefully
+6. **Use guild commands for testing** - Get instant updates
+7. **Use specialized handler attributes** - Better organization and type safety
+8. **Leverage resolved entity data** - Access full entity information from select menus
+9. **Use default values** - Improve UX by pre-selecting relevant items
+
+## Next Steps
+
+- [Events](Events.md) - Handle Discord events
+- [Embeds](Embeds.md) - Create rich embed messages
+- [API Reference](API-Reference.md) - Full API documentation
