@@ -58,6 +58,7 @@ Configuration options for the bot.
 | `AutoLoadFullGuildData` | `bool` | No | Auto-load complete guild data after GUILD_CREATE (default: true) |
 | `DevelopmentMode` | `bool` | No | Enable development mode with instant command sync (default: false) |
 | `DevelopmentGuildIds` | `List<string>` | No | Guild IDs for development mode command sync |
+| `SynchronizationContext` | `SynchronizationContext?` | No | **🆕 v1.6.0:** Context for UI thread marshaling of observable collection notifications |
 | `LogSink` | `Action<LogMessage>?` | No | Custom log sink for mirroring logs |
 | `MinimumLogLevel` | `LogLevel` | No | Minimum log level to emit (default: Trace) |
 
@@ -468,6 +469,166 @@ Task DeleteAsync()
 Task ModifyAsync(string content = null, Embed embed = null)
 Task AddReactionAsync(Emoji emoji)
 Task RemoveReactionAsync(Emoji emoji)
+```
+
+## 🆕 Observable Collections (v1.6.0)
+
+### ObservableConcurrentDictionary<TKey, TValue>
+
+Thread-safe observable dictionary for UI binding.
+
+**Namespace:** `SimpleDiscordNet.Collections`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Keys` | `IEnumerable<TKey>` | All keys in dictionary |
+| `Values` | `IEnumerable<TValue>` | All values in dictionary |
+| `Count` | `int` | Number of items |
+| `this[TKey key]` | `TValue` | Get/set by key |
+
+#### Events
+
+```csharp
+event NotifyCollectionChangedEventHandler? CollectionChanged
+event PropertyChangedEventHandler? PropertyChanged
+```
+
+#### Methods
+
+**Dictionary Operations:**
+```csharp
+bool TryAdd(TKey key, TValue value)
+bool TryGetValue(TKey key, out TValue value)
+bool TryRemove(TKey key, out TValue value)
+bool TryUpdate(TKey key, TValue newValue, TValue comparisonValue)
+TValue AddOrUpdate(TKey key, TValue addValue, Func<TKey, TValue, TValue> updateValueFactory)
+TValue GetOrAdd(TKey key, TValue value)
+TValue GetOrAdd(TKey key, Func<TKey, TValue> valueFactory)
+void Clear()
+bool ContainsKey(TKey key)
+```
+
+**Batch Operations:**
+```csharp
+void BeginBatchUpdate()                                    // Suppress notifications
+void EndBatchUpdate()                                      // Resume notifications and fire single event
+void AddOrUpdateRange(IEnumerable<KeyValuePair<TKey, TValue>> items)  // Batch insert/update
+void ReplaceAll(IEnumerable<KeyValuePair<TKey, TValue>> items)        // Replace entire contents
+```
+
+**Example:**
+```csharp
+var guilds = DiscordContext.LiveGuilds;
+
+// Batch operations for large updates
+guilds.BeginBatchUpdate();
+foreach (var guild in newGuilds)
+    guilds.AddOrUpdate(guild.Id, guild, (_, _) => guild);
+guilds.EndBatchUpdate();  // Single UI update
+```
+
+### ObservableConcurrentList<T>
+
+Thread-safe observable list for UI binding.
+
+**Namespace:** `SimpleDiscordNet.Collections`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Count` | `int` | Number of items |
+| `this[int index]` | `T` | Get by index |
+
+#### Events
+
+```csharp
+event NotifyCollectionChangedEventHandler? CollectionChanged
+event PropertyChangedEventHandler? PropertyChanged
+```
+
+#### Methods
+
+**List Operations:**
+```csharp
+void Add(T item)
+bool Remove(T item)
+void RemoveAt(int index)
+void Clear()
+bool Contains(T item)
+int IndexOf(T item)
+int FindIndex(Predicate<T> match)
+T? Find(Predicate<T> match)
+T[] ToArray()
+```
+
+**Batch Operations:**
+```csharp
+void AddRange(IEnumerable<T> items)              // Batch add with single notification
+void ReplaceAll(IEnumerable<T> items)            // Replace entire contents
+bool Update(Func<T, bool> predicate, T newValue) // Find and update item
+```
+
+**Example:**
+```csharp
+var channels = DiscordContext.GetLiveChannelsForGuild(guildId);
+
+// Batch operations
+channels.AddRange(newChannels);  // Single UI update for all items
+
+// Find and update
+channels.Update(c => c.Id == channelId, updatedChannel);
+```
+
+### DiscordContext Live Collections
+
+**Namespace:** `SimpleDiscordNet.Context`
+
+#### Live Collection Properties
+
+```csharp
+// Dictionary of all guilds (key: guild ID)
+public static ObservableConcurrentDictionary<ulong, DiscordGuild>? LiveGuilds { get; }
+
+// All channels flattened (use GetLiveChannelsForGuild for UI binding)
+public static IEnumerable<DiscordChannel> LiveChannels { get; }
+
+// All members flattened (use GetLiveMembersForGuild for UI binding)
+public static IEnumerable<DiscordMember> LiveMembers { get; }
+
+// Get live observable list for specific guild
+public static ObservableConcurrentList<DiscordChannel>? GetLiveChannelsForGuild(ulong guildId)
+public static ObservableConcurrentList<DiscordMember>? GetLiveMembersForGuild(ulong guildId)
+```
+
+**UI Binding Example:**
+```csharp
+// WPF ViewModel
+public class ServerViewModel
+{
+    public ServerViewModel(ulong guildId)
+    {
+        // Bind to live collections - automatically updates UI
+        Channels = DiscordContext.GetLiveChannelsForGuild(guildId);
+        Members = DiscordContext.GetLiveMembersForGuild(guildId);
+    }
+
+    public ObservableConcurrentList<DiscordChannel>? Channels { get; }
+    public ObservableConcurrentList<DiscordMember>? Members { get; }
+}
+
+// XAML
+<ListBox ItemsSource="{Binding Channels}" />
+```
+
+**Configure UI Thread Marshaling:**
+```csharp
+var bot = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithSynchronizationContext(SynchronizationContext.Current)  // Marshal to UI thread
+    .Build();
 ```
 
 ## Embeds
