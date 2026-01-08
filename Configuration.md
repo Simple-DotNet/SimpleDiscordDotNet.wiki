@@ -25,11 +25,15 @@ var bot = new DiscordBot(options);
 
 ### Optional Options
 
-- **EnableCaching** - Enable entity caching (default: true)
-- **CacheOptions** - Configure cache behavior
-- **LogLevel** - Set logging verbosity
-- **MaxRetries** - Maximum API request retries (default: 3)
-- **Timeout** - Request timeout in milliseconds
+- **PreloadGuilds** - Preload guild cache on startup using REST (default: true)
+- **PreloadChannels** - Preload channel cache on startup using REST (default: true)
+- **PreloadMembers** - Preload member cache on startup using REST (default: false, requires `GuildMembers` intent)
+- **AutoLoadFullGuildData** - Automatically load complete guild data after `GUILD_CREATE` (default: true)
+- **DevelopmentMode** - Sync slash commands immediately on startup (default: false)
+- **DevelopmentGuildIds** - Guild IDs for development command sync
+- **SynchronizationContext** - Thread context for UI marshaling (see [UI Binding](#ui-binding))
+- **MinimumLogLevel** - Minimum log level to emit (default: `LogLevel.Trace`)
+- **LogSink** - Optional log sink to mirror logs to your application
 
 ## Gateway Intents
 
@@ -60,24 +64,109 @@ var intents = DiscordIntents.AllUnprivileged;
 
 **Note:** Privileged intents must be enabled in the Discord Developer Portal.
 
-## Caching
+## UI Binding
 
-Control entity caching:
+SimpleDiscordNet supports live observable collections for UI frameworks like WPF, MAUI, and Avalonia. Configure the `SynchronizationContext` to marshal collection change notifications to the UI thread:
+
+### Using Builder API
+
+```csharp
+// Capture the UI thread's synchronization context
+var bot = DiscordBot.CreateBuilder(token, intents)
+    .WithSynchronizationContext(SynchronizationContext.Current) // Capture current thread
+    .Build();
+
+await bot.StartAsync();
+
+// Bind live collections to UI
+myListView.ItemsSource = DiscordContext.LiveGuilds.Values;
+myMemberList.ItemsSource = DiscordContext.GetLiveMembersForGuild(guildId);
+```
+
+### Using Options API
 
 ```csharp
 var options = new DiscordBotOptions
 {
-    EnableCaching = true,
-    CacheOptions = new CacheOptions
-    {
-        CacheChannels = true,
-        CacheGuilds = true,
-        CacheMembers = true,
-        CacheRoles = true,
-        MaxCacheSize = 10000
-    }
+    Token = token,
+    Intents = DiscordIntents.Guilds | DiscordIntents.GuildMembers,
+    SynchronizationContext = SynchronizationContext.Current // Capture UI thread
 };
+
+var bot = DiscordBot.FromOptions(options);
+await bot.StartAsync();
 ```
+
+### WPF Example
+
+```csharp
+public partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        // Configure bot on UI thread
+        var bot = DiscordBot.CreateBuilder(token, intents)
+            .WithSynchronizationContext(SynchronizationContext.Current)
+            .Build();
+
+        _ = bot.StartAsync();
+
+        // Bind to live observable collection
+        GuildListBox.ItemsSource = DiscordContext.LiveGuilds.Values;
+    }
+}
+```
+
+### MAUI Example
+
+```csharp
+public partial class MainPage : ContentPage
+{
+    public MainPage()
+    {
+        InitializeComponent();
+
+        var bot = DiscordBot.CreateBuilder(token, intents)
+            .WithSynchronizationContext(SynchronizationContext.Current)
+            .Build();
+
+        _ = bot.StartAsync();
+
+        // Bind CollectionView to live members
+        MemberCollectionView.ItemsSource = DiscordContext.GetLiveMembersForGuild(guildId);
+    }
+}
+```
+
+**Benefits:**
+- **Automatic Updates**: UI reflects changes immediately as Discord events occur
+- **Thread-Safe**: All updates are marshaled to the UI thread
+- **Batch Operations**: Large updates (like 1000+ member chunks) fire single notifications
+- **No Polling**: No need to manually refresh or poll for changes
+
+**Without SynchronizationContext:**
+If you don't configure `SynchronizationContext`, observable collections still work but change notifications may fire on background threads. This is fine for non-UI scenarios or if you manually marshal updates.
+
+## Preloading Cache
+
+Control what gets preloaded on startup:
+
+```csharp
+var bot = DiscordBot.CreateBuilder(token, intents)
+    .WithPreloadOnStart(
+        guilds: true,    // Preload guilds via REST
+        channels: true,  // Preload channels via REST
+        members: false   // Don't preload members (heavy operation)
+    )
+    .Build();
+```
+
+**Notes:**
+- Preloading members requires the `GuildMembers` privileged intent
+- Large servers with 1000+ members may take significant time to preload
+- All entities are automatically cached from gateway events regardless of preload settings
 
 ## Dependency Injection
 
