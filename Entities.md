@@ -23,7 +23,7 @@ All cached entities are accessible through the static `DiscordContext` class:
 ```csharp
 using SimpleDiscordNet.Context;
 
-// Get all cached entities
+// Get all cached entities (snapshot-based)
 var allChannels = DiscordContext.Channels;
 var allGuilds = DiscordContext.Guilds;
 var allMembers = DiscordContext.Members;
@@ -36,6 +36,49 @@ var guild = DiscordContext.GetGuild(guildId);
 var member = DiscordContext.GetMember(guildId, userId);
 var role = DiscordContext.GetRole(guildId, roleId);
 ```
+
+### Live Observable Collections (UI Binding)
+
+SimpleDiscordNet provides live observable collections that automatically update when entities are added, removed, or modified. This is ideal for binding to UI frameworks like WPF, MAUI, and Avalonia:
+
+```csharp
+// Configure bot with UI thread marshaling
+var bot = DiscordBot.CreateBuilder(token, intents)
+    .WithSynchronizationContext(SynchronizationContext.Current) // Capture UI thread
+    .Build();
+
+await bot.StartAsync();
+
+// Bind live guilds to UI (WPF/MAUI/Avalonia)
+myGuildListView.ItemsSource = DiscordContext.LiveGuilds.Values;
+
+// Bind live members for a specific guild
+myMemberList.ItemsSource = DiscordContext.GetLiveMembersForGuild(guildId);
+
+// Bind live channels for a specific guild
+myChannelList.ItemsSource = DiscordContext.GetLiveChannelsForGuild(guildId);
+
+// Flat collections across all guilds (less efficient for UI binding)
+var allLiveChannels = DiscordContext.LiveChannels;
+var allLiveMembers = DiscordContext.LiveMembers;
+```
+
+**Key Features:**
+- **Thread-Safe**: All collections use concurrent data structures
+- **UI Thread Marshaling**: Changes are automatically marshaled to the UI thread when `SynchronizationContext` is configured
+- **INotifyCollectionChanged**: Full support for WPF/MAUI/Avalonia data binding
+- **Batch Operations**: Large updates (like guild member chunks) are batched to prevent UI thrashing
+- **Backward Compatible**: Existing snapshot-based API (`DiscordContext.Guilds`, etc.) continues to work
+
+**When to use live collections:**
+- Binding to UI controls that need automatic updates
+- Real-time dashboards or monitoring tools
+- Applications that need to react to changes without polling
+
+**When to use snapshots:**
+- One-time queries or computations
+- Background tasks that don't need live updates
+- Legacy code that already uses the snapshot API
 
 ## Channels
 
