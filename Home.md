@@ -1,4 +1,4 @@
-# Welcome to SimpleDiscordDotNet v1.5.0
+# Welcome to SimpleDiscordDotNet v1.6.0
 
 A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct access to Discord API v10 (REST + Gateway).
 
@@ -51,9 +51,10 @@ dotnet add package SimpleDiscordDotNet
 
 ### Ambient DiscordContext
 - Access cached **Guilds/Channels/Members/Users/Roles** from anywhere
+- **🆕 Live observable collections** - Thread-safe `INotifyCollectionChanged` for WPF/MAUI/Avalonia UI binding
 - **Filtered collections** (Categories, TextChannels, VoiceChannels, Threads)
 - **Helper methods** for querying by guild, category, role
-- **Type-safe, read-only snapshots**
+- **Type-safe, read-only snapshots** (backward compatible)
 
 ## 📚 Documentation
 
@@ -136,6 +137,45 @@ SimpleDiscordDotNet is designed with these principles:
 4. **Modern C#** - Built with C# 14 and .NET 10 features including span-based APIs
 5. **AOT Ready** - Compatible with Native AOT compilation with 100% zero reflection
 6. **Well Documented** - Every public method has XML docs with examples
+
+## 🆕 What's New in v1.6.0
+
+### Live Observable Collections for UI Binding
+Thread-safe collections with `INotifyCollectionChanged` support for real-time UI data binding:
+
+```csharp
+// WPF Example
+public class MainViewModel
+{
+    public MainViewModel()
+    {
+        // Bind directly to live collections
+        Guilds = DiscordContext.LiveGuilds;
+
+        var guildId = 123456789;
+        Channels = DiscordContext.GetLiveChannelsForGuild(guildId);
+        Members = DiscordContext.GetLiveMembersForGuild(guildId);
+    }
+
+    public ObservableConcurrentDictionary<ulong, DiscordGuild> Guilds { get; }
+    public ObservableConcurrentList<DiscordChannel> Channels { get; }
+    public ObservableConcurrentList<DiscordMember> Members { get; }
+}
+
+// Configure UI thread marshaling
+var bot = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithSynchronizationContext(SynchronizationContext.Current) // ✨ UI thread marshaling
+    .Build();
+```
+
+**Features:**
+- **Thread-safe** - Built on `ConcurrentDictionary` and `ReaderWriterLockSlim`
+- **Batch operations** - `BeginBatchUpdate()`, `AddOrUpdateRange()` to prevent UI thrashing on large servers
+- **UI thread marshaling** - Optional `SynchronizationContext` for automatic UI thread dispatching
+- **Backward compatible** - All existing snapshot APIs preserved
+
+See **[Working with Entities](Entities)** for complete examples (WPF, MAUI, Avalonia).
 
 ## 🆕 What's New in v1.5.0
 
