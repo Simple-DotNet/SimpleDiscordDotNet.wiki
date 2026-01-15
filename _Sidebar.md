@@ -1,6 +1,6 @@
 ### SimpleDiscordDotNet Wiki
 
-**[🏠 Home](Home)** *(v1.6.0)*
+**[🏠 Home](Home)** *(v1.8.0)*
 
 ---
 
@@ -13,9 +13,11 @@
 ---
 
 ### Core Concepts
-- [**Working with Entities**](Entities) **⭐ NEW**
+- [**Working with Entities**](Entities)
 - [Commands](Commands)
-- [**Components**](Components) **⭐ NEW**
+- [**Permissions**](Permissions) **⭐ v1.8.0**
+- [**Moderation**](Moderation) **⭐ v1.8.0**
+- [**Components**](Components)
 - [Embeds](Embeds)
 - [Events](Events)
 
