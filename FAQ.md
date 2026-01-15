@@ -130,19 +130,16 @@ public class AdminCommands
 
 ### My command takes longer than 3 seconds
 
-Use the `[Defer]` attribute:
+**As of v1.6.0, all commands automatically defer!** You don't need to do anything - long-running commands just work.
+
+If you need to disable auto-defer (e.g., for modals or instant responses), use `[NoDefer]`:
 
 ```csharp
-[SlashCommand("process", "Process data")]
-[Defer]
-public class ProcessCommand
+[SlashCommand("ping", "Quick response")]
+[NoDefer]  // Disable auto-defer for instant response
+public async Task ExecuteAsync(InteractionContext context)
 {
-    public async Task ExecuteAsync(InteractionContext context)
-    {
-        // Long operation
-        await Task.Delay(10000);
-        await context.EditResponseAsync("Done!");
-    }
+    await context.RespondAsync("Pong!");
 }
 ```
 
@@ -325,12 +322,12 @@ Methods with span overloads: Bold, Italic, Code, MentionUser, MentionChannel, Me
 
 ### "Unknown Interaction" error
 
-This means Discord didn't receive a response within 3 seconds. Use `[Defer]` for long-running commands:
+This error typically means Discord didn't receive a response within 3 seconds. **As of v1.6.0, all commands automatically defer**, so this should rarely happen.
 
-```csharp
-[Defer]
-public async Task ExecuteAsync(InteractionContext context) { }
-```
+If you're still seeing this error:
+1. Check that you're not using `[NoDefer]` unnecessarily
+2. Ensure your handler doesn't throw exceptions (check logs)
+3. Verify network connectivity to Discord's API
 
 ### Bot disconnects frequently
 
@@ -359,7 +356,8 @@ The bot lacks permissions. Check:
 Use environment variables or a configuration file (excluded from version control):
 
 ```csharp
-var token = Environment.GetEnvironmentVariable("DISCORD_BOT_TOKEN");
+// Store your bot token in token.txt (excluded from version control)
+var token = File.ReadAllText("token.txt").Trim();
 ```
 
 Never commit tokens to Git!
