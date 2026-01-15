@@ -15,6 +15,7 @@ SimpleDiscordNet provides strongly-typed entity classes for all Discord objects.
 - [Messages](#messages)
 - [Roles](#roles)
 - [Users](#users)
+- [Caching Behavior](#caching-behavior)
 
 ## Accessing Entities
 
@@ -509,9 +510,44 @@ foreach (var guild in user.Guilds)
 }
 ```
 
-## Best Practices
+## Caching Behavior
 
-### 1. Use Live Entity References
+SimpleDiscordNet maintains an in‑memory cache of all entities received via the gateway. When you request an entity through the bot’s `Get*Async` methods, the library first looks in the cache; if the entity is present and `useCache` is `true` (the default), the cached version is returned immediately without a REST call. If the entity is not cached, or you explicitly pass `useCache: false`, the library fetches the entity from Discord’s API, stores it in the cache, and returns it.
+
+### Available Methods with Cache Support
+
+All the following `IDiscordBot` / `DiscordContextOperations` methods accept an optional `useCache` parameter (default `true`):
+
+```csharp
+Task<DiscordUser?> GetUserAsync(ulong userId, bool useCache = true);
+Task<DiscordMember?> GetGuildMemberAsync(ulong guildId, ulong userId, bool useCache = true);
+Task<DiscordGuild?> GetGuildAsync(ulong guildId, bool useCache = true);
+Task<DiscordChannel?> GetChannelAsync(ulong channelId, bool useCache = true);
+Task<IReadOnlyList<DiscordChannel>> GetGuildChannelsAsync(ulong guildId, bool useCache = true);
+Task<IReadOnlyList<DiscordRole>> GetGuildRolesAsync(ulong guildId, bool useCache = true);
+```
+
+### When to Use `useCache: false`
+
+- **Freshness**: You need the most up‑to‑date data from Discord (e.g., after a user changes their nickname).
+- **Cache Miss**: You suspect the entity may not be cached (e.g., a user the bot has never seen before).
+- **Testing**: You want to verify that the REST API call works correctly.
+
+### Cache Updates
+
+The cache is automatically updated in several ways:
+1. **Gateway Events** – Any `CHANNEL_UPDATE`, `GUILD_UPDATE`, `MEMBER_UPDATE`, etc., refresh the cached entity.
+2. **REST Fallback** – When a cache miss occurs and the library fetches from the API, the returned entity is stored in the cache.
+3. **Manual Updates** – You can manually insert or update entities via `EntityCache.Upsert*` methods (advanced usage).
+
+### Snapshot vs Live Collections
+
+- **Snapshot collections** (`DiscordContext.Channels`, `.Guilds`, etc.) are static arrays that reflect the cache state at the moment you call the property.
+- **Live collections** (`DiscordContext.LiveGuilds`, `.GetLiveChannelsForGuild`, etc.) are observable collections that automatically reflect cache changes, making them ideal for UI binding.
+
+### Best Practices
+
+#### 1. Use Live Entity References
 
 Entities from `DiscordContext` are live references that update automatically:
 
