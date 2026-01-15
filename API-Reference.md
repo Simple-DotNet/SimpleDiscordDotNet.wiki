@@ -22,20 +22,20 @@ public DiscordBot(DiscordBotOptions options)
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `CurrentUser` | `User` | The bot's user object |
-| `Guilds` | `IReadOnlyList<Guild>` | All guilds the bot is in |
-| `Events` | `DiscordEvents` | Event subscription system |
-| `Latency` | `int` | Gateway latency in milliseconds |
-| `IsConnected` | `bool` | Whether bot is connected |
+| `BotUser` | `DiscordUser?` | The bot's user object |
+| `Permissions` | `ICommandPermissions` | **🆕 v1.8.0:** Manage custom per-guild command permissions |
 
 #### Methods
 
 ```csharp
 Task StartAsync()
 Task StopAsync()
-Task<Guild> GetGuildAsync(ulong guildId)
-Task<Channel> GetChannelAsync(ulong channelId)
-Task<User> GetUserAsync(ulong userId)
+Task<Guild> GetGuildAsync(ulong guildId, bool useCache = true)
+Task<Channel> GetChannelAsync(ulong channelId, bool useCache = true)
+Task<User> GetUserAsync(ulong userId, bool useCache = true)
+Task<Member> GetGuildMemberAsync(ulong guildId, ulong userId, bool useCache = true)
+Task<IEnumerable<Channel>> GetGuildChannelsAsync(ulong guildId, bool useCache = true)
+Task<IEnumerable<Role>> GetGuildRolesAsync(ulong guildId, bool useCache = true)
 ```
 
 ### DiscordBotOptions
@@ -103,13 +103,41 @@ Define a command group.
 [SlashCommandGroup(string name, string description)]
 ```
 
-#### DeferAttribute
+#### NoDeferAttribute
 
-Automatically defer interaction response.
+Disable automatic deferral for a command.
 
 ```csharp
-[Defer(bool ephemeral = false)]
+[NoDefer]
 ```
+
+#### EphemeralAttribute
+
+Make responses ephemeral (private).
+
+```csharp
+[Ephemeral]
+```
+
+#### RequirePermissionsAttribute
+
+**🆕 v1.8.0:** Specify Discord-level default permissions required to use a command.
+
+```csharp
+[RequirePermissions(PermissionFlags permissions)]
+```
+
+**Example:**
+```csharp
+[RequirePermissions(PermissionFlags.BanMembers)]
+[SlashCommand("ban", "Ban a user")]
+public async Task BanCommand(InteractionContext ctx, DiscordUser user)
+{
+    await ctx.RespondAsync($"Banning {user.Username}...");
+}
+```
+
+See **[Command Permissions](Permissions)** for complete guide.
 
 #### CommandOptionAttribute
 
@@ -257,6 +285,67 @@ string? GetModalValue(string customId)              // Get text input value from
 Task OpenModalAsync(string customId, string title, params object[] actionRows)
 ```
 
+## 🆕 v1.8.0: Command Permissions
+
+### ICommandPermissions
+
+Interface for managing custom per-guild command permissions at runtime.
+
+**Namespace:** `SimpleDiscordNet.Commands`
+
+#### Methods
+
+```csharp
+// Register custom permission check for command in guild
+void RegisterGuildRule(string guildId, string commandName,
+    Func<InteractionContext, bool> permissionCheck);
+
+// Remove rules for specific command in guild
+void ClearGuildRule(string guildId, string commandName);
+
+// Remove all rules for guild
+void ClearAllGuildRules(string guildId);
+
+// Check if user has permission (called automatically by framework)
+bool CheckPermission(string? guildId, string commandName,
+    InteractionContext context);
+```
+
+#### Access via DiscordBot
+
+```csharp
+ICommandPermissions permissions = bot.Permissions;
+```
+
+#### Example Usage
+
+```csharp
+// Simple role check
+bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
+    ctx.Member?.Roles.Any(r => r.Id == "moderator_role") ?? false);
+
+// Complex logic
+bot.Permissions.RegisterGuildRule("123456789", "admin", ctx =>
+{
+    bool hasRole = ctx.Member?.Roles.Any(r => r.Name == "Admin") ?? false;
+    bool accountOld = (DateTimeOffset.UtcNow - ctx.User.CreatedAt).TotalDays >= 30;
+    return hasRole && accountOld;
+});
+
+// Load from database
+var guildConfigs = await database.GetGuildConfigsAsync();
+foreach (var config in guildConfigs)
+{
+    var allowedRoles = config.ModeratorRoleIds.ToHashSet();
+    bot.Permissions.RegisterGuildRule(config.GuildId, "ban", ctx =>
+        ctx.Member?.Roles.Any(r => allowedRoles.Contains(r.Id)) ?? false);
+}
+```
+
+See **[Command Permissions](Permissions)** for complete documentation.
+
+---
+
 ## Entities
 
 ### Guild
@@ -282,9 +371,9 @@ Represents a Discord guild (server).
 #### Methods
 
 ```csharp
-Task<Member> GetMemberAsync(ulong userId)
-Task<Channel> GetChannelAsync(ulong channelId)
-Task<Role> GetRoleAsync(ulong roleId)
+Task<Member> GetMemberAsync(ulong userId, bool useCache = true)
+Task<Channel> GetChannelAsync(ulong channelId, bool useCache = true)
+Task<Role> GetRoleAsync(ulong roleId, bool useCache = true)
 Task<IEnumerable<Member>> GetMembersAsync()
 Task<Channel> CreateChannelAsync(string name, ChannelType type)
 Task<Role> CreateRoleAsync(string name, DiscordColor color, PermissionFlags permissions)
@@ -835,6 +924,114 @@ public enum ComponentType
     ChannelSelect = 8
 }
 ```
+
+## 🆕 v1.8.0: Moderation Methods
+
+All moderation methods support both `string` and `ulong` ID overloads.
+
+### Member Bans
+
+```csharp
+// Ban member (deleteMessageDays: 0-7)
+Task BanMemberAsync(string guildId, string userId, int? deleteMessageDays = null, CancellationToken ct = default)
+
+// Unban member
+Task UnbanMemberAsync(string guildId, string userId, CancellationToken ct = default)
+
+// Get all bans
+Task<IEnumerable<DiscordBan>> GetGuildBansAsync(string guildId, CancellationToken ct = default)
+Task<IEnumerable<DiscordBan>> GetGuildBansAsync(ulong guildId, CancellationToken ct = default)
+
+// Get specific ban
+Task<DiscordBan?> GetGuildBanAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordBan?> GetGuildBanAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+```
+
+### Member Kicks & Timeouts
+
+```csharp
+// Kick member
+Task KickMemberAsync(string guildId, string userId, CancellationToken ct = default)
+
+// Timeout member
+Task<DiscordMember?> TimeoutMemberAsync(string guildId, string userId, TimeSpan duration, CancellationToken ct = default)
+Task<DiscordMember?> TimeoutMemberAsync(ulong guildId, ulong userId, TimeSpan duration, CancellationToken ct = default)
+
+// Remove timeout
+Task<DiscordMember?> RemoveTimeoutMemberAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordMember?> RemoveTimeoutMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+```
+
+### Voice Moderation
+
+```csharp
+// Mute/unmute in voice
+Task<DiscordMember?> MuteMemberAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordMember?> MuteMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+Task<DiscordMember?> UnmuteMemberAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordMember?> UnmuteMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+
+// Deafen/undeafen in voice
+Task<DiscordMember?> DeafenMemberAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordMember?> DeafenMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+Task<DiscordMember?> UndeafenMemberAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordMember?> UndeafenMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+
+// Move/disconnect in voice
+Task<DiscordMember?> MoveMemberToVoiceChannelAsync(string guildId, string userId, string channelId, CancellationToken ct = default)
+Task<DiscordMember?> MoveMemberToVoiceChannelAsync(ulong guildId, ulong userId, ulong channelId, CancellationToken ct = default)
+Task<DiscordMember?> DisconnectMemberFromVoiceAsync(string guildId, string userId, CancellationToken ct = default)
+Task<DiscordMember?> DisconnectMemberFromVoiceAsync(ulong guildId, ulong userId, CancellationToken ct = default)
+```
+
+### Role Management
+
+```csharp
+// Add/remove roles
+Task AddRoleToMemberAsync(string guildId, string userId, string roleId, CancellationToken ct = default)
+Task RemoveRoleFromMemberAsync(string guildId, string userId, string roleId, CancellationToken ct = default)
+```
+
+### Audit Logs
+
+```csharp
+// Get audit log with filters
+Task<DiscordAuditLog?> GetAuditLogAsync(
+    string guildId,
+    ulong? userId = null,           // Filter by moderator
+    int? actionType = null,         // Filter by action (see AuditLogAction enum)
+    ulong? before = null,           // Pagination: entries before this ID
+    ulong? after = null,            // Pagination: entries after this ID
+    int limit = 50,                 // Max entries to return (1-100)
+    CancellationToken ct = default)
+
+Task<DiscordAuditLog?> GetAuditLogAsync(
+    ulong guildId,
+    ulong? userId = null,
+    int? actionType = null,
+    ulong? before = null,
+    ulong? after = null,
+    int limit = 50,
+    CancellationToken ct = default)
+```
+
+### Modify Member (Combined)
+
+```csharp
+// Modify multiple member properties at once
+Task<DiscordMember?> ModifyGuildMemberAsync(
+    string guildId,
+    string userId,
+    string? nick = null,                                // Change nickname
+    IEnumerable<string>? roles = null,                  // Set roles (replaces all)
+    bool? mute = null,                                  // Voice mute
+    bool? deaf = null,                                  // Voice deafen
+    DateTimeOffset? communicationDisabledUntil = null,  // Timeout until
+    string? channelId = null,                           // Move to voice channel (null = disconnect)
+    CancellationToken ct = default)
+```
+
+**See [Moderation Guide](Moderation) for complete examples and best practices.**
 
 ## Events
 
