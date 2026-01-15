@@ -161,9 +161,10 @@ using SimpleDiscordNet;
 using SimpleDiscordNet.Events;
 using SimpleDiscordNet.Primitives;
 
-// Get token from environment variable (secure!)
-var token = Environment.GetEnvironmentVariable("DISCORD_TOKEN")
-    ?? throw new Exception("DISCORD_TOKEN environment variable not set!");
+// Load token from token.txt file in the same directory as the executable
+var token = File.ReadAllText("token.txt").Trim();
+if (string.IsNullOrEmpty(token))
+    throw new Exception("token.txt is empty or not found!");
 
 var devGuildId = Environment.GetEnvironmentVariable("DEV_GUILD_ID")
     ?? throw new Exception("DEV_GUILD_ID environment variable not set!");
