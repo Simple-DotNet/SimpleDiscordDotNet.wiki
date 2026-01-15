@@ -68,6 +68,47 @@ public class AdminCommands
 }
 ```
 
+### RequirePermissions (🆕 v1.8.0)
+
+Restrict commands to users with specific Discord permissions:
+
+```csharp
+using SimpleDiscordNet.Primitives;
+
+public class ModerationCommands
+{
+    // Only users with BanMembers permission can see/use this command
+    [RequirePermissions(PermissionFlags.BanMembers)]
+    [SlashCommand("ban", "Ban a user")]
+    public async Task BanAsync(InteractionContext ctx, DiscordUser user)
+    {
+        await ctx.RespondAsync($"Banning {user.Username}...");
+    }
+
+    // Combine multiple permissions with bitwise OR
+    [RequirePermissions(PermissionFlags.KickMembers | PermissionFlags.ManageMessages)]
+    [SlashCommand("kick", "Kick a user")]
+    public async Task KickAsync(InteractionContext ctx, DiscordUser user)
+    {
+        await ctx.RespondAsync($"Kicking {user.Username}...");
+    }
+
+    // Administrator-only command
+    [RequirePermissions(PermissionFlags.Administrator)]
+    [SlashCommand("config", "Configure bot settings")]
+    public async Task ConfigAsync(InteractionContext ctx)
+    {
+        await ctx.RespondAsync("Opening config...");
+    }
+}
+```
+
+**How it works:**
+- Sets `default_member_permissions` in Discord API
+- Discord automatically hides the command from unauthorized users
+- Server admins can override these defaults via Discord settings
+- See **[Command Permissions](Permissions)** for complete guide including runtime per-guild permissions
+
 ## Command Parameters
 
 Commands support automatic parameter binding. The `[CommandOption]` attribute is **optional** (added in v1.4.3) but recommended for customization:
@@ -243,30 +284,80 @@ Parameters are required by default unless:
 string? optionalParam
 ```
 
-## Defer Responses
+## Automatic Defer (v1.6.0+)
 
-Use `[Defer]` for long-running commands:
+**By default, all commands automatically defer to prevent "The application did not respond" errors.**
+
+Commands are automatically deferred within 3 seconds, giving your handler up to 15 minutes to respond. This happens automatically for:
+- Slash commands
+- Component interactions (buttons, select menus)
+- Modal submissions
+
+### Disabling Auto-Defer
+
+Use `[NoDefer]` when you need immediate control (e.g., opening modals or instant responses):
 
 ```csharp
-[SlashCommand("process", "Process data")]
-[Defer]
-public class ProcessCommand
+[SlashCommand("ping", "Quick response")]
+[NoDefer]  // Disable auto-defer for immediate response
+public async Task PingAsync(InteractionContext ctx)
 {
-    public async Task ExecuteAsync(InteractionContext context)
-    {
-        // Long-running operation
-        await Task.Delay(5000);
+    await ctx.RespondAsync("Pong! This was instant.");
+}
 
-        // Respond after deferring
-        await context.EditResponseAsync("Processing complete!");
-    }
+[ButtonHandler("open_form")]
+[NoDefer]  // Required for modals - cannot defer before opening modal
+public async Task OpenFormAsync(InteractionContext ctx)
+{
+    await ctx.OpenModalAsync(
+        "feedback_modal",
+        "Feedback Form",
+        new ActionRow(new TextInput("feedback", "Your feedback", style: 2))
+    );
 }
 ```
 
-### Defer Options
+### Manual Deferring
+
+When using `[NoDefer]`, you can still manually defer:
 
 ```csharp
-[Defer(ephemeral: true)] // Defer with ephemeral response
+[SlashCommand("process", "Process data")]
+[NoDefer]
+public async Task ProcessAsync(InteractionContext ctx)
+{
+    // Manually defer if needed
+    await ctx.DeferAsync(ephemeral: false);
+
+    // Long-running operation
+    await Task.Delay(5000);
+
+    // Respond after deferring
+    await ctx.FollowupAsync("Processing complete!");
+}
+```
+
+### Class-Level NoDefer
+
+Apply `[NoDefer]` to an entire class:
+
+```csharp
+[SlashCommandGroup("instant", "Instant commands")]
+[NoDefer]  // All commands in this group won't auto-defer
+public class InstantCommands
+{
+    [SlashCommand("ping", "Quick ping")]
+    public async Task PingAsync(InteractionContext ctx)
+    {
+        await ctx.RespondAsync("Pong!");
+    }
+
+    [SlashCommand("status", "Quick status")]
+    public async Task StatusAsync(InteractionContext ctx)
+    {
+        await ctx.RespondAsync("Online!");
+    }
+}
 ```
 
 ## Context Object
