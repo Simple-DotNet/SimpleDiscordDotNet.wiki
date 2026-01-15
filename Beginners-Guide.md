@@ -140,11 +140,11 @@ Replace the contents of `Program.cs` with:
 ```csharp
 using SimpleDiscordNet;
 
-// Get token from environment variable
-string? token = Environment.GetEnvironmentVariable("DISCORD_TOKEN");
+// Get token from token.txt file
+string? token = File.ReadAllText("token.txt").Trim();
 if (string.IsNullOrEmpty(token))
 {
-    Console.WriteLine("Error: DISCORD_TOKEN environment variable not set!");
+    Console.WriteLine("Error: token.txt not found or empty!");
     return;
 }
 
@@ -568,10 +568,10 @@ class Program
 {
     static async Task Main()
     {
-        string? token = Environment.GetEnvironmentVariable("DISCORD_TOKEN");
+        string? token = File.ReadAllText("token.txt").Trim();
         if (string.IsNullOrEmpty(token))
         {
-            Console.WriteLine("Error: DISCORD_TOKEN not set!");
+            Console.WriteLine("Error: token.txt not found or empty!");
             return;
         }
 
