@@ -423,7 +423,7 @@ using SimpleDiscordNet.Primitives;
 
 // Create bot
 var bot = QuickStart.CreateFullBot(
-    Environment.GetEnvironmentVariable("DISCORD_TOKEN")!,
+    File.ReadAllText("token.txt").Trim(),
     Environment.GetEnvironmentVariable("DEV_GUILD_ID")
 );
 
