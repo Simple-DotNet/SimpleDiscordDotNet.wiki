@@ -189,7 +189,7 @@ services.AddSingleton<IDiscordBot>(provider =>
 Store your token securely:
 
 ```csharp
-var token = Environment.GetEnvironmentVariable("DISCORD_BOT_TOKEN");
+var token = File.ReadAllText("token.txt").Trim();
 var options = new DiscordBotOptions
 {
     Token = token,
