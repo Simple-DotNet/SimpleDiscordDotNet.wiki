@@ -232,6 +232,30 @@ bot.Events.InteractionCreated += async (sender, interaction) =>
 
 **Note:** Command interactions are typically handled by the CommandService.
 
+### Other Gateway Events
+
+**🆕 v1.5.0:** Added support for previously unwired Discord gateway events:
+
+- **GuildEmojisUpdated** - Emoji updates within a guild.
+- **VoiceStateUpdated** - Voice state changes (user joins/leaves voice channels, mutes/deafens).
+- **PresenceUpdated** - Presence updates (user status, activities).
+- **TypingStarted** - Typing indicators in channels.
+- **WebhooksUpdated** - Webhook changes in a channel.
+- **InviteCreated** - New invites created.
+- **InviteDeleted** - Invite deletions.
+- **GuildIntegrationsUpdated** - Integration updates.
+
+These events are now fully wired in both single‑gateway and sharded modes and follow the same subscription pattern:
+
+```csharp
+bot.Events.VoiceStateUpdated += async (sender, voiceState) =>
+{
+    Console.WriteLine($"Voice state updated for user {voiceState.UserId}");
+};
+```
+
+See the `DiscordEvents` class for the complete list of available events.
+
 ## Event Arguments
 
 Most events provide rich data objects:
