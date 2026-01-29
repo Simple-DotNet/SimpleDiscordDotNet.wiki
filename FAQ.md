@@ -128,6 +128,22 @@ public class AdminCommands
 }
 ```
 
+### How do I create subcommand groups? (🆕 v1.8.3)
+
+Use `[SlashCommandSubGroup]` alongside `[SlashCommandGroup]` on the same class:
+
+```csharp
+[SlashCommandGroup("config", "Configuration commands")]
+[SlashCommandSubGroup("user", "User settings")]
+public class UserConfigCommands
+{
+    [SlashCommand("set", "Set a user setting")]
+    public async Task SetAsync(InteractionContext context, User user, string key, string value) { }
+}
+```
+
+This creates `/config user set`.
+
 ### My command takes longer than 3 seconds
 
 **As of v1.6.0, all commands automatically defer!** You don't need to do anything - long-running commands just work.
