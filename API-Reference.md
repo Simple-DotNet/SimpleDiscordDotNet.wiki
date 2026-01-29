@@ -103,6 +103,14 @@ Define a command group.
 [SlashCommandGroup(string name, string description)]
 ```
 
+#### SlashCommandSubGroupAttribute
+
+**🆕 v1.8.3:** Define a subcommand group (requires a top-level group).
+
+```csharp
+[SlashCommandSubGroup(string name, string description)]
+```
+
 #### NoDeferAttribute
 
 Disable automatic deferral for a command.
