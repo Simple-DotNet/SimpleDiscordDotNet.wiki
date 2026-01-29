@@ -68,6 +68,32 @@ public class AdminCommands
 }
 ```
 
+### SlashCommandSubGroup (🆕 v1.8.3)
+
+Create subcommand groups (three-level commands):
+
+```csharp
+[SlashCommandGroup("config", "Configuration commands")]
+[SlashCommandSubGroup("user", "User settings")]
+public class UserConfigCommands
+{
+    [SlashCommand("set", "Set a user setting")]
+    public async Task SetAsync(InteractionContext ctx, User user, string key, string value)
+    {
+        await ctx.RespondAsync($"Set {key} for {user.Username} to {value}");
+    }
+
+    [SlashCommand("get", "Get a user setting")]
+    public async Task GetAsync(InteractionContext ctx, User user, string key)
+    {
+        await ctx.RespondAsync($"Getting {key} for {user.Username}");
+    }
+}
+```
+
+This produces commands like `/config user set` and `/config user get`. The subgroup attribute requires
+`[SlashCommandGroup]` on the same class.
+
 ### RequirePermissions (🆕 v1.8.0)
 
 Restrict commands to users with specific Discord permissions:
@@ -359,6 +385,90 @@ public class InstantCommands
     }
 }
 ```
+
+## Ephemeral Attribute (v1.6.5+)
+
+Mark a command or component handler to use ephemeral (private) responses by default. When applied, all responses from that handler will be visible only to the user who triggered the interaction.
+
+### Usage
+
+Apply `[Ephemeral]` to a method or class:
+
+```csharp
+[SlashCommand("secret", "Send a secret message")]
+[Ephemeral]
+public async Task SecretAsync(InteractionContext ctx)
+{
+    await ctx.RespondAsync("This message is only visible to you!");
+}
+```
+
+### How It Works
+
+- If auto-defer is enabled, the defer will use `ephemeral: true`.
+- All subsequent `RespondAsync`, `EditResponseAsync`, and `FollowUpAsync` calls inherit the ephemeral setting.
+- The attribute works for slash commands, component handlers, and modal handlers.
+- Can be applied at the class level to make all handlers in that class ephemeral.
+
+### Class-Level Ephemeral
+
+```csharp
+[Ephemeral]
+[SlashCommandGroup("admin", "Admin commands")]
+public class AdminCommands
+{
+    [SlashCommand("ban", "Ban a user")]
+    public async Task BanAsync(InteractionContext ctx, DiscordUser user)
+    {
+        // This response will be ephemeral
+        await ctx.RespondAsync($"Banned {user.Username}");
+    }
+
+    [SlashCommand("kick", "Kick a user")]
+    public async Task KickAsync(InteractionContext ctx, DiscordUser user)
+    {
+        // This response will also be ephemeral
+        await ctx.RespondAsync($"Kicked {user.Username}");
+    }
+}
+```
+
+### Combining with Other Attributes
+
+You can combine `[Ephemeral]` with other attributes like `[NoDefer]`:
+
+```csharp
+[Ephemeral]
+[NoDefer]
+[ButtonHandler("secret_button")]
+public async Task HandleSecretButtonAsync(InteractionContext ctx)
+{
+    // Since we have NoDefer, we must manually defer with ephemeral: true
+    await ctx.DeferAsync(ephemeral: true);
+    await Task.Delay(1000);
+    await ctx.FollowupAsync("Done!");
+}
+```
+
+### Overriding Ephemeral
+
+You can still explicitly pass `ephemeral: false` to `RespondAsync` to override the attribute for a specific response:
+
+```csharp
+[Ephemeral]
+[SlashCommand("toggle", "Toggle visibility")]
+public async Task ToggleAsync(InteractionContext ctx)
+{
+    // Override attribute to make response public
+    await ctx.RespondAsync("This is public!", ephemeral: false);
+}
+```
+
+### When to Use
+
+- **Private commands**: Commands that should only be visible to the user (e.g., `/profile`, `/settings`).
+- **Moderation actions**: Keep moderation responses private to avoid clutter.
+- **Sensitive information**: Any command that returns sensitive data.
 
 ## Context Object
 
