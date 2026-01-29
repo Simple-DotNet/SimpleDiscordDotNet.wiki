@@ -1,13 +1,13 @@
 ### SimpleDiscordDotNet Wiki
 
-**[🏠 Home](Home)** *(v1.8.0)*
+**[🏠 Home](Home)** *(v1.8.3)*
 
 ---
 
 ### Getting Started
 - [Installation](Installation)
 - [Getting Started](Getting-Started)
-- [**Beginner's Guide**](Beginners-Guide) **⭐ NEW**
+- [**Beginner's Guide**](Beginners-Guide)
 - [Configuration](Configuration)
 
 ---
@@ -15,8 +15,8 @@
 ### Core Concepts
 - [**Working with Entities**](Entities)
 - [Commands](Commands)
-- [**Permissions**](Permissions) **⭐ v1.8.0**
-- [**Moderation**](Moderation) **⭐ v1.8.0**
+- [**Permissions**](Permissions)
+- [**Moderation**](Moderation)
 - [**Components**](Components)
 - [Embeds](Embeds)
 - [Events](Events)
