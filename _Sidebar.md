@@ -1,6 +1,6 @@
 ### SimpleDiscordDotNet Wiki
 
-**[🏠 Home](Home)** *(v1.8.3)*
+**[🏠 Home](Home)** *(v1.8.6)*
 
 ---
 
