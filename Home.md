@@ -1,4 +1,4 @@
-# Welcome to SimpleDiscordDotNet v1.8.0
+# Welcome to SimpleDiscordDotNet v1.9.0
 
 A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct access to Discord API v10 (REST + Gateway).
 
@@ -140,90 +140,67 @@ SimpleDiscordDotNet is designed with these principles:
 5. **AOT Ready** - Compatible with Native AOT compilation with 100% zero reflection
 6. **Well Documented** - Every public method has XML docs with examples
 
-## 🆕 What's New in v1.8.0
+## 🆕 What's New in v1.9.0
 
-### Advanced Moderation & Audit Log Features
-
-**New Member Voice Control Operations:**
+### Bot Presence & Status
 ```csharp
-// Deafen/undeafen members in voice channels
-await bot.DeafenMemberAsync(guildId, userId);
-await bot.UndeafenMemberAsync(guildId, userId);
-
-// Move members between voice channels
-await bot.MoveMemberToVoiceChannelAsync(guildId, userId, targetChannelId);
-
-// Disconnect member from voice
-await bot.DisconnectMemberFromVoiceAsync(guildId, userId);
+await bot.SetGameAsync("Minecraft");           // "Playing Minecraft"
+await bot.SetWatchingAsync("YouTube");         // "Watching YouTube"
+await bot.SetListeningAsync("Spotify");        // "Listening to Spotify"
+await bot.SetStreamingAsync("Live!", "https://twitch.tv/...");
+await bot.SetCompetingAsync("a tournament");
+await bot.SetStatusAsync(PresenceStatus.DoNotDisturb);
 ```
 
-**Guild Bans Management:**
+### Context Menu Commands
 ```csharp
-// Get all banned users
-var bans = await bot.GetGuildBansAsync(guildId);
-foreach (var ban in bans)
-{
-    Console.WriteLine($"{ban.user.username}: {ban.reason}");
-}
+// Right-click user → "User Info"
+[UserContextMenu("User Info")]
+public async Task UserInfoAsync(InteractionContext ctx) { ... }
 
-// Get specific ban
-var ban = await bot.GetGuildBanAsync(guildId, userId);
+// Right-click message → "Report"
+[MessageContextMenu("Report")]
+public async Task ReportAsync(InteractionContext ctx) { ... }
 ```
 
-**Audit Log Access with Filtering:**
+### Autocomplete Handlers
 ```csharp
-// Get audit log with filters
-var auditLog = await bot.GetAuditLogAsync(
-    guildId,
-    userId: moderatorId,              // Filter by who performed the action
-    actionType: (int)AuditLogAction.MemberBanAdd,  // Filter by action type
-    limit: 100);
+[SlashCommand("search", "Search stuff")]
+public async Task SearchAsync(InteractionContext ctx,
+    [CommandOption("query", "What to find?", Autocomplete = true)]
+    string query) { ... }
 
-// Process audit log entries
-foreach (var entry in auditLog.audit_log_entries)
-{
-    Console.WriteLine($"Action: {entry.action_type}, Reason: {entry.reason}");
-}
+[Autocomplete("search", "query")]
+public IEnumerable<CommandChoice> SearchAutocomplete(InteractionContext ctx)
+    => [new() { name = "Result 1", value = "r1" }];
 ```
 
-**All operations support both string and ulong overloads for maximum flexibility!**
-
-### Dual-Layer Command Permissions
-
-Control who can use your slash commands with a powerful two-layer system:
-
-**Layer 1: Discord-Level Default Permissions**
+### Guild & Moderation
 ```csharp
-// Only visible to users with BanMembers permission
-[RequirePermissions(PermissionFlags.BanMembers)]
-[SlashCommand("ban", "Ban a user")]
-public async Task BanCommand(InteractionContext ctx, DiscordUser user) { }
+await bot.ModifyGuildAsync(guildId, name: "New Name");
+await bot.PruneMembersAsync(guildId, days: 7);
+await bot.LeaveGuildAsync(guildId);
+await bot.ModifyCurrentUserAsync(username: "NewBotName");
 ```
 
-**Layer 2: Runtime Per-Guild Custom Rules**
+### Message Replies & Forum Posts
 ```csharp
-// Further restrict to specific role in this guild
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-    ctx.Member?.Roles.Any(r => r.Id == "moderator_role_id") ?? false);
-
-// Load from database for dynamic configuration
-var guildConfigs = await database.GetAllGuildConfigsAsync();
-foreach (var config in guildConfigs)
-{
-    bot.Permissions.RegisterGuildRule(config.GuildId, "ban", ctx =>
-        config.ModeratorRoleIds.Any(roleId =>
-            ctx.Member?.Roles.Any(r => r.Id == roleId) ?? false));
-}
+await channel.ReplyAsync(messageId, "I agree!");
+var msg = new MessageBuilder().WithReply(messageId).WithContent("Replied!");
+var post = new MessageBuilder().WithForumPost("New Topic", "tag-id");
 ```
 
-**Features:**
-- **100% AOT/Trim Compatible** - No reflection, no dynamic code
-- **Shard-Safe** - Works across all sharding modes
-- **Thread-Safe** - Concurrent dictionary with locks
-- **Beginner-Friendly** - Simple attribute + delegate API
-- **Dynamic** - Change permissions per-guild without redeploying
-
-See **[Command Permissions](Permissions)** for complete guide and examples.
+### Full Management APIs
+```csharp
+// Webhooks
+await bot.CreateWebhookAsync(channelId, "MyHook");
+// Emojis
+await bot.CreateEmojiAsync(guildId, "cool_emoji", imageBase64);
+// Invites
+await bot.CreateInviteAsync(channelId, maxAge: 86400, maxUses: 10);
+// Followup editing
+await ctx.EditOriginalResponseAsync("Updated response!");
+```
 
 ---
 
