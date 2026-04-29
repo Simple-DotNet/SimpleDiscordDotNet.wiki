@@ -1,523 +1,360 @@
-# Command Permissions
+# Rate Limit Monitoring Examples
 
-**🆕 v1.8.0** - SimpleDiscordDotNet includes a powerful dual-layer permission system for controlling who can use your slash commands.
+SimpleDiscordNet provides advanced rate limiting with comprehensive monitoring and event APIs.
 
-## Overview
+## Features
 
-The permission system has two independent layers:
+- ✅ **Bucket-based rate limiting** - Tracks Discord's rate limit buckets using `X-RateLimit-Bucket` headers
+- ✅ **Global rate limiting** - Respects Discord's 50 req/sec global limit
+- ✅ **Pre-emptive waiting** - Avoids 429s by proactively waiting when limits are reached
+- ✅ **Automatic retries** - Retries up to 5 times with exponential backoff for server errors
+- ✅ **Zero message loss** - All requests are queued and retried, ensuring no messages are lost
+- ✅ **Real-time events** - Subscribe to rate limit events for monitoring and alerting
+- ✅ **Statistics API** - Query current rate limit state and historical statistics
 
-1. **Discord-Level Default Permissions** (Compile-time)
-   - Uses `[RequirePermissions]` attribute
-   - Sets `default_member_permissions` in Discord API
-   - Discord enforces visibility before users see the command
-   - Static, set once during command registration
+## Basic Event Monitoring
 
-2. **Runtime Custom Permissions** (Per-Guild)
-   - Uses `bot.Permissions` API
-   - Custom rules registered at runtime
-   - Checked by framework before command execution
-   - Dynamic, can be changed per-guild without redeploying
-
-## Discord-Level Default Permissions
-
-### Basic Usage
-
-Use the `[RequirePermissions]` attribute to restrict commands based on Discord permissions:
+Subscribe to rate limit events to monitor your bot's API usage:
 
 ```csharp
-using SimpleDiscordNet.Commands;
-using SimpleDiscordNet.Primitives;
+using SimpleDiscordNet;
+using SimpleDiscordNet.Rest;
 
-public sealed class ModerationCommands
+// Subscribe to rate limit events
+RateLimitEventManager.BucketUpdated += (sender, e) =>
 {
-    // Only visible to users with BanMembers permission
-    [RequirePermissions(PermissionFlags.BanMembers)]
-    [SlashCommand("ban", "Ban a user from the server")]
-    public async Task BanCommand(InteractionContext ctx, DiscordUser user, string? reason = null)
+    Console.WriteLine($"Bucket updated: {e.BucketId} - {e.Remaining}/{e.Limit} remaining");
+};
+
+RateLimitEventManager.RateLimitHit += (sender, e) =>
+{
+    Console.WriteLine($"⚠️ Rate limit hit on {e.Route}!");
+    Console.WriteLine($"   Bucket: {e.BucketId}");
+    Console.WriteLine($"   Retry after: {e.RetryAfter.TotalSeconds}s");
+    Console.WriteLine($"   Is global: {e.IsGlobal}");
+    Console.WriteLine($"   Total 429s: {e.Total429Count}");
+};
+
+RateLimitEventManager.PreEmptiveWait += (sender, e) =>
+{
+    Console.WriteLine($"⏳ Pre-emptive wait for {e.Route}");
+    Console.WriteLine($"   Waiting: {e.WaitDuration.TotalSeconds:F1}s");
+    Console.WriteLine($"   Remaining: {e.Remaining}/{e.Limit}");
+};
+```
+
+## Dashboard Monitoring
+
+Create a real-time dashboard to monitor rate limit health:
+
+```csharp
+using SimpleDiscordNet.Core;
+using SimpleDiscordNet.Rest;
+
+public class RateLimitDashboard
+{
+    private readonly IRateLimitMonitor _monitor;
+    private readonly Timer _updateTimer;
+
+    public RateLimitDashboard(IDiscordBot bot)
     {
-        await ctx.RespondAsync($"Banning {user.Username}...");
-        // Implementation...
+        _monitor = bot.RateLimitMonitor;
+
+        // Update dashboard every 5 seconds
+        _updateTimer = new Timer(_ => UpdateDashboard(), null,
+            TimeSpan.Zero, TimeSpan.FromSeconds(5));
     }
 
-    // Requires multiple permissions (bitwise OR)
-    [RequirePermissions(PermissionFlags.KickMembers | PermissionFlags.ManageMessages)]
-    [SlashCommand("kick", "Kick a user from the server")]
-    public async Task KickCommand(InteractionContext ctx, DiscordUser user)
+    private void UpdateDashboard()
     {
-        await ctx.RespondAsync($"Kicking {user.Username}...");
-    }
+        Console.Clear();
+        Console.WriteLine("=== Rate Limit Dashboard ===\n");
 
-    // Administrator-only command
-    [RequirePermissions(PermissionFlags.Administrator)]
-    [SlashCommand("config", "Configure bot settings")]
-    public async Task ConfigCommand(InteractionContext ctx)
-    {
-        await ctx.RespondAsync("Opening configuration panel...");
-    }
-}
-```
+        var buckets = _monitor.GetAllBuckets();
 
-### How It Works
+        Console.WriteLine($"Total Buckets: {buckets.Count}");
+        Console.WriteLine($"Total 429s: {_monitor.GetTotal429Count()}");
+        Console.WriteLine($"Total Pre-emptive Waits: {_monitor.GetTotalPreEmptiveWaits()}");
+        Console.WriteLine();
 
-When you use `[RequirePermissions]`, the framework:
-1. Reads the attribute during code generation
-2. Sets the `default_member_permissions` field in the Discord API
-3. Discord automatically hides the command from users without the required permissions
+        // Show rate limited buckets
+        var rateLimited = _monitor.GetRateLimitedBuckets();
+        if (rateLimited.Count > 0)
+        {
+            Console.WriteLine("⚠️ Currently Rate Limited:");
+            foreach (var bucket in rateLimited)
+            {
+                Console.WriteLine($"  - {bucket.Route}");
+                Console.WriteLine($"    Resets in: {bucket.TimeUntilReset.TotalSeconds:F1}s");
+            }
+            Console.WriteLine();
+        }
 
-**Note:** Server administrators can override these defaults through Discord's server settings.
+        // Show most utilized bucket
+        var mostUtilized = _monitor.GetMostUtilizedBucket();
+        if (mostUtilized != null)
+        {
+            Console.WriteLine("🔥 Most Utilized Bucket:");
+            Console.WriteLine($"  Route: {mostUtilized.Route}");
+            Console.WriteLine($"  Remaining: {mostUtilized.Remaining}/{mostUtilized.Limit} ({mostUtilized.RemainingPercentage:F1}%)");
+            Console.WriteLine($"  Total Requests: {mostUtilized.TotalRequests}");
+            Console.WriteLine($"  429s: {mostUtilized.Total429s}");
+            Console.WriteLine();
+        }
 
-### Available Permission Flags
+        // Show all buckets
+        Console.WriteLine("All Buckets:");
+        foreach (var bucket in buckets.OrderByDescending(b => b.TotalRequests).Take(10))
+        {
+            string status = bucket.IsRateLimited ? "🔴" :
+                           bucket.RemainingPercentage < 20 ? "🟡" : "🟢";
 
-All Discord permission flags from `PermissionFlags` enum are supported:
-
-```csharp
-PermissionFlags.Administrator
-PermissionFlags.ManageChannels
-PermissionFlags.ManageGuild
-PermissionFlags.ManageMessages
-PermissionFlags.ManageRoles
-PermissionFlags.ManageWebhooks
-PermissionFlags.KickMembers
-PermissionFlags.BanMembers
-PermissionFlags.ViewAuditLog
-PermissionFlags.SendMessages
-PermissionFlags.MentionEveryone
-// ... and more (see API Reference)
-```
-
-**Combine multiple permissions:**
-```csharp
-[RequirePermissions(PermissionFlags.ManageChannels | PermissionFlags.ManageRoles)]
-```
-
-## Runtime Custom Permissions
-
-### Basic Usage
-
-Register custom permission rules at runtime that are evaluated before command execution:
-
-```csharp
-var bot = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithIntents(DiscordIntents.Guilds)
-    .Build();
-
-await bot.StartAsync();
-
-// Only users with "Moderator" role can use ban command in this guild
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-    ctx.Member?.Roles.Any(r => r.Name == "Moderator") ?? false);
-```
-
-### Advanced Examples
-
-#### Multiple Roles (OR Logic)
-
-```csharp
-// Users with Admin OR Senior Moderator can use the command
-bot.Permissions.RegisterGuildRule("123456789", "kick", ctx =>
-    ctx.Member?.Roles.Any(r => r.Name == "Admin" || r.Name == "Senior Moderator") ?? false);
-```
-
-#### Role ID Check (Recommended)
-
-Role IDs are more reliable than names:
-
-```csharp
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-    ctx.Member?.Roles.Any(r => r.Id == "987654321") ?? false);
-```
-
-#### User Allowlist
-
-Restrict to specific users:
-
-```csharp
-var allowedUsers = new[] { "111111111", "222222222", "333333333" };
-
-bot.Permissions.RegisterGuildRule("123456789", "admin", ctx =>
-    allowedUsers.Contains(ctx.User.Id));
-```
-
-#### Complex Logic
-
-Combine multiple conditions:
-
-```csharp
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-{
-    // Must have moderator role AND account older than 30 days
-    bool hasModerator = ctx.Member?.Roles.Any(r => r.Name == "Moderator") ?? false;
-    bool accountOldEnough = (DateTimeOffset.UtcNow - ctx.User.CreatedAt).TotalDays >= 30;
-    return hasModerator && accountOldEnough;
-});
-```
-
-#### Time-Based Restrictions
-
-```csharp
-bot.Permissions.RegisterGuildRule("123456789", "nightmode", ctx =>
-{
-    var hour = DateTimeOffset.UtcNow.Hour;
-    // Only available between 10 PM and 6 AM UTC
-    return hour >= 22 || hour < 6;
-});
-```
-
-### Loading from Database
-
-Typical production pattern - load permissions from your database:
-
-```csharp
-// Load guild configurations from database
-var guildConfigs = await database.GetAllGuildConfigsAsync();
-
-foreach (var config in guildConfigs)
-{
-    foreach (var cmd in config.RestrictedCommands)
-    {
-        // Capture variables for closure
-        var allowedRoleIds = cmd.AllowedRoleIds.ToHashSet();
-
-        bot.Permissions.RegisterGuildRule(config.GuildId, cmd.CommandName, ctx =>
-            ctx.Member?.Roles.Any(r => allowedRoleIds.Contains(r.Id)) ?? false);
+            Console.WriteLine($"  {status} {bucket.Route}");
+            Console.WriteLine($"     {bucket.Remaining}/{bucket.Limit} remaining ({bucket.RemainingPercentage:F0}%)");
+            Console.WriteLine($"     Requests: {bucket.TotalRequests}, Waits: {bucket.TotalWaits}, 429s: {bucket.Total429s}");
+        }
     }
 }
 ```
 
-**Example database models:**
+## Alerting on High Usage
+
+Set up alerts when rate limits are being stressed:
 
 ```csharp
-public class GuildConfig
+public class RateLimitAlerting
 {
-    public required string GuildId { get; set; }
-    public List<RestrictedCommand> RestrictedCommands { get; set; } = new();
-}
+    private const double WarningThreshold = 20.0; // 20% remaining
+    private const double CriticalThreshold = 10.0; // 10% remaining
 
-public class RestrictedCommand
-{
-    public required string CommandName { get; set; }
-    public List<string> AllowedRoleIds { get; set; } = new();
-    public List<string> AllowedUserIds { get; set; } = new();
-}
-```
+    public void SetupAlerts()
+    {
+        RateLimitEventManager.BucketUpdated += (sender, e) =>
+        {
+            if (e.Remaining == 0)
+            {
+                SendAlert($"🔴 CRITICAL: Bucket {e.BucketId} exhausted!");
+            }
+            else
+            {
+                double remainingPercent = (double)e.Remaining / e.Limit * 100;
 
-## Managing Runtime Permissions
+                if (remainingPercent <= CriticalThreshold)
+                {
+                    SendAlert($"🔴 CRITICAL: Bucket {e.BucketId} at {remainingPercent:F1}%");
+                }
+                else if (remainingPercent <= WarningThreshold)
+                {
+                    SendAlert($"🟡 WARNING: Bucket {e.BucketId} at {remainingPercent:F1}%");
+                }
+            }
+        };
 
-### Clear Permissions
+        RateLimitEventManager.RateLimitHit += (sender, e) =>
+        {
+            if (e.IsGlobal)
+            {
+                SendAlert($"🔴 CRITICAL: Global rate limit hit! Retry after {e.RetryAfter.TotalSeconds}s");
+            }
+            else
+            {
+                SendAlert($"⚠️ Rate limit hit on {e.Route}. Total 429s: {e.Total429Count}");
+            }
+        };
+    }
 
-Remove custom rules when no longer needed:
-
-```csharp
-// Clear rules for a specific command in a guild
-bot.Permissions.ClearGuildRule("123456789", "ban");
-
-// Clear ALL rules for a guild
-bot.Permissions.ClearAllGuildRules("123456789");
-```
-
-### Dynamic Updates
-
-Runtime permissions can be changed without restarting the bot:
-
-```csharp
-// Add a command to manage permissions via slash commands
-[RequirePermissions(PermissionFlags.Administrator)]
-[SlashCommand("setpermission", "Configure command permissions")]
-public async Task SetPermissionAsync(
-    InteractionContext ctx,
-    string command,
-    DiscordRole role)
-{
-    // Update permission rule
-    bot.Permissions.ClearGuildRule(ctx.GuildId!, command);
-    bot.Permissions.RegisterGuildRule(ctx.GuildId!, command, context =>
-        context.Member?.Roles.Any(r => r.Id == role.Id) ?? false);
-
-    await ctx.RespondAsync($"✅ Command `{command}` now requires role {role.Name}", ephemeral: true);
-}
-```
-
-## Combining Both Layers
-
-You can use both layers together for maximum flexibility:
-
-```csharp
-// Layer 1: Discord shows command to users with ManageMessages
-[RequirePermissions(PermissionFlags.ManageMessages)]
-[SlashCommand("purge", "Bulk delete messages")]
-public async Task PurgeCommand(InteractionContext ctx, int count)
-{
-    await ctx.RespondAsync($"Deleting {count} messages...");
-}
-
-// Layer 2: Further restrict to specific role in this guild
-bot.Permissions.RegisterGuildRule("123456789", "purge", ctx =>
-    ctx.Member?.Roles.Any(r => r.Name == "Senior Moderator") ?? false);
-```
-
-**Execution flow:**
-1. User tries to use `/purge`
-2. Discord checks `default_member_permissions` (ManageMessages)
-3. If allowed, Discord sends interaction to your bot
-4. Your bot checks runtime custom rules (Senior Moderator role)
-5. If allowed, command executes
-6. If denied, user sees error: "❌ You don't have permission to use this command in this server."
-
-## Permission Check Behavior
-
-### Discord-Level Permissions
-- **Where:** Discord client/API
-- **When:** Before interaction is sent to bot
-- **Visible:** Command hidden from unauthorized users
-- **Override:** Server admins can override via Discord settings
-
-### Runtime Custom Permissions
-- **Where:** Your bot framework
-- **When:** After interaction received, before command execution
-- **Visible:** Command visible, but returns error on use
-- **Override:** You control via code/database
-
-### DM Commands
-
-Runtime permissions are automatically allowed for DM commands (no guild-specific rules apply).
-
-## API Reference
-
-### ICommandPermissions Interface
-
-**Namespace:** `SimpleDiscordNet.Commands`
-
-```csharp
-public interface ICommandPermissions
-{
-    // Register custom permission check for command in guild
-    void RegisterGuildRule(string guildId, string commandName,
-        Func<InteractionContext, bool> permissionCheck);
-
-    // Remove rules for specific command in guild
-    void ClearGuildRule(string guildId, string commandName);
-
-    // Remove all rules for guild
-    void ClearAllGuildRules(string guildId);
-
-    // Check if user has permission (called automatically by framework)
-    bool CheckPermission(string? guildId, string commandName,
-        InteractionContext context);
+    private void SendAlert(string message)
+    {
+        Console.WriteLine($"[ALERT {DateTime.Now:HH:mm:ss}] {message}");
+        // Send to monitoring service (e.g., Sentry, Datadog, Discord webhook)
+    }
 }
 ```
 
-### Access via DiscordBot
+## Logging for Diagnostics
+
+Log rate limit events for debugging and analysis:
 
 ```csharp
-ICommandPermissions permissions = bot.Permissions;
+public class RateLimitLogger
+{
+    private readonly ILogger _logger;
+
+    public RateLimitLogger(ILogger logger)
+    {
+        _logger = logger;
+
+        RateLimitEventManager.BucketUpdated += OnBucketUpdated;
+        RateLimitEventManager.RateLimitHit += OnRateLimitHit;
+        RateLimitEventManager.PreEmptiveWait += OnPreEmptiveWait;
+    }
+
+    private void OnBucketUpdated(object? sender, RateLimitBucketUpdateEvent e)
+    {
+        _logger.LogDebug(
+            "Bucket {BucketId} updated: {Remaining}/{Limit} remaining, resets at {ResetAt}",
+            e.BucketId, e.Remaining, e.Limit, e.ResetAt);
+    }
+
+    private void OnRateLimitHit(object? sender, RateLimitHitEvent e)
+    {
+        _logger.LogWarning(
+            "Rate limit hit on {Route} (bucket {BucketId}). " +
+            "Retry after {RetryAfter}s. Total 429s: {Total429Count}. Global: {IsGlobal}",
+            e.Route, e.BucketId, e.RetryAfter.TotalSeconds, e.Total429Count, e.IsGlobal);
+    }
+
+    private void OnPreEmptiveWait(object? sender, RateLimitPreEmptiveWaitEvent e)
+    {
+        _logger.LogInformation(
+            "Pre-emptive wait for {Route}: waiting {WaitDuration}s " +
+            "({Remaining}/{Limit} remaining, resets at {ResetAt})",
+            e.Route, e.WaitDuration.TotalSeconds, e.Remaining, e.Limit, e.ResetAt);
+    }
+}
 ```
 
-### RequirePermissionsAttribute
+## Metrics Export
 
-**Namespace:** `SimpleDiscordNet.Commands`
+Export metrics to your monitoring system:
 
 ```csharp
-[AttributeUsage(AttributeTargets.Method)]
-public sealed class RequirePermissionsAttribute : Attribute
+public class RateLimitMetrics
 {
-    public RequirePermissionsAttribute(PermissionFlags permissions);
-    public PermissionFlags Permissions { get; }
+    private readonly IRateLimitMonitor _monitor;
+
+    public RateLimitMetrics(IRateLimitMonitor monitor)
+    {
+        _monitor = monitor;
+    }
+
+    public Dictionary<string, object> GetMetrics()
+    {
+        var buckets = _monitor.GetAllBuckets();
+
+        return new Dictionary<string, object>
+        {
+            ["total_buckets"] = buckets.Count,
+            ["total_requests"] = buckets.Sum(b => b.TotalRequests),
+            ["total_429s"] = _monitor.GetTotal429Count(),
+            ["total_preemptive_waits"] = _monitor.GetTotalPreEmptiveWaits(),
+            ["rate_limited_buckets"] = _monitor.GetRateLimitedBuckets().Count,
+            ["avg_remaining_percent"] = buckets.Average(b => b.RemainingPercentage),
+            ["min_remaining_percent"] = buckets.Min(b => b.RemainingPercentage),
+            ["buckets"] = buckets.Select(b => new
+            {
+                bucket_id = b.BucketId,
+                route = b.Route,
+                remaining = b.Remaining,
+                limit = b.Limit,
+                remaining_percent = b.RemainingPercentage,
+                total_requests = b.TotalRequests,
+                total_waits = b.TotalWaits,
+                total_429s = b.Total429s,
+                is_rate_limited = b.IsRateLimited,
+                time_until_reset_seconds = b.TimeUntilReset.TotalSeconds
+            }).ToList()
+        };
+    }
+
+    // Export to Prometheus, StatsD, etc.
+    public void ExportToPrometheus()
+    {
+        var metrics = GetMetrics();
+
+        // Example: Export to Prometheus
+        // PrometheusMetrics.Set("discord_rate_limit_buckets", (long)metrics["total_buckets"]);
+        // PrometheusMetrics.Set("discord_rate_limit_429s", (long)metrics["total_429s"]);
+        // etc.
+    }
+}
+```
+
+## Query Current State
+
+Query rate limit state on-demand:
+
+```csharp
+public class RateLimitQueries
+{
+    private readonly IRateLimitMonitor _monitor;
+
+    public RateLimitQueries(IRateLimitMonitor monitor)
+    {
+        _monitor = monitor;
+    }
+
+    public void ShowBucketDetails(string bucketId)
+    {
+        var bucket = _monitor.GetBucket(bucketId);
+        if (bucket == null)
+        {
+            Console.WriteLine($"Bucket {bucketId} not found");
+            return;
+        }
+
+        Console.WriteLine($"Bucket: {bucket.BucketId}");
+        Console.WriteLine($"Route: {bucket.Route}");
+        Console.WriteLine($"Remaining: {bucket.Remaining}/{bucket.Limit} ({bucket.RemainingPercentage:F1}%)");
+        Console.WriteLine($"Reset At: {bucket.ResetAt:HH:mm:ss}");
+        Console.WriteLine($"Time Until Reset: {bucket.TimeUntilReset.TotalSeconds:F1}s");
+        Console.WriteLine($"Is Rate Limited: {bucket.IsRateLimited}");
+        Console.WriteLine($"Total Requests: {bucket.TotalRequests}");
+        Console.WriteLine($"Total Waits: {bucket.TotalWaits}");
+        Console.WriteLine($"Total 429s: {bucket.Total429s}");
+    }
+
+    public bool CanSafelyBurst(string bucketId, int requestCount)
+    {
+        var bucket = _monitor.GetBucket(bucketId);
+        if (bucket == null) return true; // Unknown bucket, allow
+
+        return bucket.Remaining >= requestCount;
+    }
+
+    public void ShowHealthCheck()
+    {
+        var rateLimited = _monitor.GetRateLimitedBuckets();
+        var total429s = _monitor.GetTotal429Count();
+        var mostUtilized = _monitor.GetMostUtilizedBucket();
+
+        string health = rateLimited.Count == 0 && total429s < 10 ? "🟢 Healthy" :
+                       rateLimited.Count < 3 && total429s < 50 ? "🟡 Degraded" :
+                       "🔴 Critical";
+
+        Console.WriteLine($"Rate Limit Health: {health}");
+        Console.WriteLine($"Rate Limited Buckets: {rateLimited.Count}");
+        Console.WriteLine($"Total 429s: {total429s}");
+
+        if (mostUtilized != null)
+        {
+            Console.WriteLine($"Lowest Remaining: {mostUtilized.RemainingPercentage:F1}% ({mostUtilized.Route})");
+        }
+    }
 }
 ```
 
 ## Best Practices
 
-### 1. Use Discord Permissions for Static Requirements
+1. **Monitor in Production** - Always subscribe to rate limit events in production
+2. **Set up Alerts** - Alert on repeated 429s or global rate limits
+3. **Log Everything** - Log rate limit events for post-mortem analysis
+4. **Dashboard Visibility** - Create dashboards to visualize rate limit health
+5. **Respect the Limits** - If you're hitting limits frequently, reduce request rate
+6. **Use Pre-emptive Waits** - The library will automatically wait to avoid 429s
+7. **Check Before Bursts** - Use `CanSafelyBurst()` before sending many requests
 
-For permissions that never change:
-```csharp
-[RequirePermissions(PermissionFlags.BanMembers)]
-```
+## Zero Message Loss Guarantee
 
-### 2. Use Runtime Permissions for Dynamic Requirements
+SimpleDiscordNet's rate limiter ensures **zero message loss**:
 
-For guild-specific customization:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "command", ctx => /* custom logic */);
-```
+- ✅ Requests are automatically retried up to 5 times on 429 responses
+- ✅ Exponential backoff for server errors (5xx)
+- ✅ Global queue prevents overwhelming Discord's global limit
+- ✅ Pre-emptive waiting prevents 429s before they occur
+- ✅ Bucket tracking respects Discord's rate limit boundaries
 
-### 3. Prefer Role IDs Over Names
-
-Role names can change:
-```csharp
-// Good ✅
-ctx.Member?.Roles.Any(r => r.Id == "123456789")
-
-// Avoid ⚠️
-ctx.Member?.Roles.Any(r => r.Name == "Moderator")
-```
-
-### 4. Cache Database Lookups
-
-Don't query database in permission checks:
-```csharp
-// Bad ❌ - queries DB for every command use
-bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-    await database.HasPermissionAsync(ctx.User.Id));  // Can't use async!
-
-// Good ✅ - load once, cache in memory
-var allowedUsers = await database.GetAllowedUsersAsync(guildId);
-bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-    allowedUsers.Contains(ctx.User.Id));
-```
-
-### 5. Handle Null Safely
-
-Always handle null cases:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "command", ctx =>
-    ctx.Member?.Roles.Any(r => r.Id == roleId) ?? false);  // ✅ Returns false if null
-```
-
-### 6. Use HashSet for Large Lists
-
-For better performance with many IDs:
-```csharp
-var allowedRoles = new HashSet<string> { "111", "222", "333" };
-bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-    ctx.Member?.Roles.Any(r => allowedRoles.Contains(r.Id)) ?? false);
-```
-
-## Error Handling
-
-### Permission Denied Message
-
-When runtime permissions deny access, users see:
-```
-❌ You don't have permission to use this command in this server.
-```
-
-This message is:
-- Sent as an ephemeral (private) message
-- Only visible to the user who tried to use the command
-- Cannot be customized (framework default)
-
-### Exception Handling in Permission Checks
-
-If your permission check throws an exception:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-{
-    throw new Exception("Oops!");  // ❌ Don't do this
-});
-```
-
-The framework will:
-1. Log the error: `"Error evaluating permission rule for command 'cmd'..."`
-2. **Deny permission for safety**
-3. User sees the standard denial message
-
-**Recommendation:** Use try-catch in complex permission logic:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-{
-    try
-    {
-        return ExpensivePermissionCheck(ctx);
-    }
-    catch
-    {
-        return false;  // Deny on error
-    }
-});
-```
-
-## Thread Safety
-
-The permission system is fully thread-safe:
-- Uses `ConcurrentDictionary` for storage
-- Lock-based synchronization for rule lists
-- Safe to call from multiple threads/shards
-
-## Performance Considerations
-
-### Permission Check Performance
-
-Runtime permission checks are executed **synchronously** before command execution:
-- Keep checks fast (< 1ms recommended)
-- Don't perform async operations (database calls, HTTP requests)
-- Cache expensive lookups
-
-### Memory Usage
-
-- Each guild rule: ~200 bytes
-- Each delegate closure: varies based on captured variables
-- Recommended: < 10,000 total rules per bot instance
-
-## Complete Example
-
-```csharp
-using SimpleDiscordNet;
-using SimpleDiscordNet.Commands;
-using SimpleDiscordNet.Primitives;
-
-// 1. Define commands with Discord-level permissions
-public sealed class AdminCommands
-{
-    [RequirePermissions(PermissionFlags.Administrator)]
-    [SlashCommand("setup", "Initial server setup")]
-    public async Task SetupAsync(InteractionContext ctx)
-    {
-        await ctx.RespondAsync("Setting up...");
-    }
-}
-
-public sealed class ModerationCommands
-{
-    [RequirePermissions(PermissionFlags.BanMembers)]
-    [SlashCommand("ban", "Ban a user")]
-    public async Task BanAsync(InteractionContext ctx, DiscordUser user)
-    {
-        await ctx.RespondAsync($"Banned {user.Username}");
-    }
-
-    [RequirePermissions(PermissionFlags.ManageMessages)]
-    [SlashCommand("purge", "Delete messages")]
-    public async Task PurgeAsync(InteractionContext ctx, int count)
-    {
-        await ctx.RespondAsync($"Deleted {count} messages");
-    }
-}
-
-// 2. Setup bot and configure runtime permissions
-public class Program
-{
-    public static async Task Main()
-    {
-        var bot = DiscordBot.NewBuilder()
-            .WithToken(Environment.GetEnvironmentVariable("DISCORD_TOKEN")!)
-            .WithIntents(DiscordIntents.Guilds)
-            .Build();
-
-        await bot.StartAsync();
-
-        // Load guild-specific configurations
-        var guildId = "123456789";
-        var seniorModRoleId = "987654321";
-        var modRoleId = "567890123";
-
-        // Further restrict purge to senior mods only
-        bot.Permissions.RegisterGuildRule(guildId, "purge", ctx =>
-            ctx.Member?.Roles.Any(r => r.Id == seniorModRoleId) ?? false);
-
-        // Allow regular mods to use ban
-        bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-            ctx.Member?.Roles.Any(r => r.Id == modRoleId || r.Id == seniorModRoleId) ?? false);
-
-        await Task.Delay(Timeout.Infinite);
-    }
-}
-```
-
-## See Also
-
-- **[Commands Guide](Commands)** - Learn about slash commands
-- **[API Reference](API-Reference)** - Complete API documentation
-- **[PermissionFlags Enum](API-Reference#permissionflags)** - All available Discord permissions
-- **[Getting Started](Getting-Started)** - Build your first bot
+All requests will eventually succeed unless:
+- The operation is cancelled via `CancellationToken`
+- Discord returns a client error (4xx other than 429)
+- Maximum retry count is exceeded (extremely rare)
