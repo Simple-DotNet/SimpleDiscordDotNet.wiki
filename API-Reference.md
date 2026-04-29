@@ -38,6 +38,94 @@ Task<IEnumerable<Channel>> GetGuildChannelsAsync(ulong guildId, bool useCache = 
 Task<IEnumerable<Role>> GetGuildRolesAsync(ulong guildId, bool useCache = true)
 ```
 
+#### 🆕 v1.9.0: Presence & Status
+
+```csharp
+Task SetStatusAsync(PresenceStatus status)                     // online, idle, dnd, invisible
+Task SetStatusAsync(string status)                             // "online", "dnd", "idle", "invisible"
+Task SetGameAsync(string name)                                 // "Playing {name}"
+Task SetWatchingAsync(string name)                             // "Watching {name}"
+Task SetListeningAsync(string name)                            // "Listening to {name}"
+Task SetStreamingAsync(string name, string url)                // "Streaming {name}"
+Task SetCompetingAsync(string name)                            // "Competing in {name}"
+Task SetPresenceAsync(string status, BotActivity[]? activities)
+```
+
+#### 🆕 v1.9.0: Commands
+
+```csharp
+Task SyncGlobalCommandsAsync(CancellationToken ct = default)   // Register globally (up to 1hr to propagate)
+Task SyncSlashCommandsAsync(IEnumerable<string> guildIds)      // Register per-guild (instant)
+```
+
+#### 🆕 v1.9.0: Guild Management
+
+```csharp
+Task<DiscordGuild?> ModifyGuildAsync(string guildId, string? name = null, ...)
+Task<int?> PruneMembersAsync(string guildId, int days = 7, string[]? includeRoles = null)
+Task<int?> GetPruneCountAsync(string guildId, int days = 7, string[]? includeRoles = null)
+Task LeaveGuildAsync(string guildId, CancellationToken ct = default)
+```
+
+#### 🆕 v1.9.0: Webhooks, Emojis, Stickers, Invites
+
+```csharp
+// Webhooks
+Task CreateWebhookAsync(string channelId, string name, string? avatarUrl = null)
+Task<IEnumerable<object>> GetChannelWebhooksAsync(string channelId)
+Task<IEnumerable<object>> GetGuildWebhooksAsync(string guildId)
+Task ModifyWebhookAsync(string webhookId, string? name = null, string? avatarUrl = null)
+Task DeleteWebhookAsync(string webhookId)
+
+// Emojis
+Task<DiscordEmoji?> CreateEmojiAsync(string guildId, string name, string imageBase64)
+Task<DiscordEmoji?> ModifyEmojiAsync(string guildId, string emojiId, string? name = null)
+Task DeleteEmojiAsync(string guildId, string emojiId)
+
+// Stickers
+Task<IEnumerable<object>> GetGuildStickersAsync(string guildId)
+Task<object?> CreateStickerAsync(string guildId, string name, string description, string tags, string fileData)
+Task DeleteStickerAsync(string guildId, string stickerId)
+
+// Invites
+Task<object?> CreateInviteAsync(string channelId, int? maxAge = null, int? maxUses = null)
+Task<IEnumerable<object>> GetChannelInvitesAsync(string channelId)
+Task<IEnumerable<object>> GetGuildInvitesAsync(string guildId)
+```
+
+#### 🆕 v1.9.0: Bot User & Interaction Followups
+
+```csharp
+Task<DiscordUser?> ModifyCurrentUserAsync(string? username = null, string? avatarBase64 = null)
+
+// Interaction followup management (on InteractionContext)
+Task<DiscordMessage?> GetOriginalResponseAsync()
+Task<DiscordMessage?> EditOriginalResponseAsync(string content = "", EmbedBuilder? embed = null)
+Task DeleteOriginalResponseAsync()
+Task<DiscordMessage?> EditFollowupAsync(string messageId, string content = "", EmbedBuilder? embed = null)
+Task DeleteFollowupAsync(string messageId)
+```
+
+#### 🆕 v1.9.0: Stage Instances, Scheduled Events, Auto-Mod
+
+```csharp
+// Stage instances
+Task<object?> CreateStageInstanceAsync(string channelId, string topic, int? privacyLevel = null)
+Task<object?> ModifyStageInstanceAsync(string channelId, string? topic = null)
+Task DeleteStageInstanceAsync(string channelId)
+
+// Scheduled events
+Task<object?> CreateScheduledEventAsync(string guildId, object eventPayload)
+Task<object?> ModifyScheduledEventAsync(string guildId, string eventId, object eventPayload)
+Task DeleteScheduledEventAsync(string guildId, string eventId)
+
+// Auto-moderation
+Task<IEnumerable<object>> GetAutoModerationRulesAsync(string guildId)
+Task<object?> CreateAutoModerationRuleAsync(string guildId, object rulePayload)
+Task<object?> ModifyAutoModerationRuleAsync(string guildId, string ruleId, object rulePayload)
+Task DeleteAutoModerationRuleAsync(string guildId, string ruleId)
+```
+
 ### DiscordBotOptions
 
 Configuration options for the bot.
@@ -127,9 +215,41 @@ Make responses ephemeral (private).
 [Ephemeral]
 ```
 
-#### RequirePermissionsAttribute
+#### UserContextMenuAttribute 🆕 v1.9.0
 
-**🆕 v1.8.0:** Specify Discord-level default permissions required to use a command.
+Define a user context menu command (right-click user).
+
+```csharp
+[UserContextMenu(string name)]
+```
+
+#### MessageContextMenuAttribute 🆕 v1.9.0
+
+Define a message context menu command (right-click message).
+
+```csharp
+[MessageContextMenu(string name)]
+```
+
+#### AutocompleteAttribute 🆕 v1.9.0
+
+Define an autocomplete handler for a command option.
+
+```csharp
+[Autocomplete(string commandName, string optionName)]
+```
+
+**Example:**
+```csharp
+[Autocomplete("search", "query")]
+public IEnumerable<CommandChoice> SearchAutocomplete(InteractionContext ctx)
+{
+    string partial = ctx.GetOption("query") ?? "";
+    return Database.Search(partial).Select(r => new CommandChoice { name = r.Name, value = r.Value });
+}
+```
+
+---
 
 ```csharp
 [RequirePermissions(PermissionFlags permissions)]
