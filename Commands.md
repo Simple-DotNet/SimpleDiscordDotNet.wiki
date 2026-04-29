@@ -263,7 +263,9 @@ public async Task GreetAsync(
 
 ### Autocomplete
 
-Enable autocomplete for dynamic options:
+Enable autocomplete for dynamic options that fetch choices in real-time. Requires both the `Autocomplete = true` flag on the `[CommandOption]` and a separate `[Autocomplete]` handler method.
+
+#### Enabling Autocomplete on a Command Option
 
 ```csharp
 [SlashCommand("search", "Search the database")]
@@ -272,45 +274,103 @@ public async Task SearchAsync(
     [CommandOption("query", "Search query", Autocomplete = true)]
     string query)
 {
-    // Note: You'll need to handle AUTOCOMPLETE interactions separately
     await ctx.RespondAsync($"Searching for: {query}");
 }
 ```
 
-**Note:** Autocomplete requires implementing an autocomplete interaction handler (see Events documentation).
+#### Creating an Autocomplete Handler
 
-### Optional Parameters
-
-Use nullable types or default values for optional parameters:
+Create a separate method with `[Autocomplete("command_name", "option_name")]`. It must return `IEnumerable<CommandChoice>`:
 
 ```csharp
-[SlashCommand("greet", "Greet someone")]
-public async Task GreetAsync(
-    InteractionContext ctx,
-    [CommandOption("name", "Person to greet")]
-    string? name = null,
-    [CommandOption("emoji", "Add an emoji")]
-    bool addEmoji = false)
+[Autocomplete("search", "query")]
+public IEnumerable<CommandChoice> SearchAutocomplete(InteractionContext ctx)
 {
-    string greeting = name != null ? $"Hello, {name}!" : "Hello!";
-    if (addEmoji) greeting += " 👋";
-    await ctx.RespondAsync(greeting);
+    string partial = ctx.GetOption("query") ?? "";
+    var results = Database.Search(partial, maxResults: 25);
+
+    return results.Select(r => new CommandChoice
+    {
+        name = r.DisplayName,
+        value = r.Value
+    });
 }
 ```
 
-### Required vs Optional
-
-Parameters are required by default unless:
-- They have a default value
-- They are nullable (`string?`, `int?`, `User?`)
-- Explicitly marked with `Required = false`
+For async loading (database calls, API requests), return `Task<IEnumerable<CommandChoice>>`:
 
 ```csharp
-[CommandOption("optional", "Optional parameter", Required = false)]
-string? optionalParam
+[Autocomplete("search", "query")]
+public async Task<IEnumerable<CommandChoice>> SearchAutocompleteAsync(InteractionContext ctx)
+{
+    string partial = ctx.GetOption("query") ?? "";
+    var results = await database.SearchAsync(partial, 25);
+
+    return results.Select(r => new CommandChoice
+    {
+        name = r.DisplayName,
+        value = r.Id.ToString()
+    });
+}
 ```
 
-## Automatic Defer (v1.6.0+)
+## Context Menu Commands 🆕 v1.9.0
+
+Context menu commands appear when users right-click a user or message, with no slash-command typing needed.
+
+### User Context Menu
+
+Runs your handler when a user right-clicks another user. Receives `InteractionContext` with the target user's data:
+
+```csharp
+[UserContextMenu("User Info")]
+public async Task UserInfoAsync(InteractionContext ctx)
+{
+    // ctx.Member contains the target user's member data
+    var target = ctx.Member;
+    if (target is null)
+    {
+        await ctx.RespondAsync("Could not find that user.", ephemeral: true);
+        return;
+    }
+
+    var embed = new EmbedBuilder()
+        .WithTitle($"{target.User.Username}'s Info")
+        .WithDescription($"**Nick:** {target.Nick ?? "None"}\n**Joined:** {target.Joined_At}")
+        .WithColor(DiscordColor.Blurple);
+
+    await ctx.RespondAsync(embed: embed, ephemeral: true);
+}
+```
+
+### Message Context Menu
+
+Runs your handler when a user right-clicks a message:
+
+```csharp
+[MessageContextMenu("Report Message")]
+public async Task ReportAsync(InteractionContext ctx)
+{
+    // Access the message through ctx.Event
+    await ctx.RespondAsync("Thank you for reporting this message. A moderator will review it.", ephemeral: true);
+}
+```
+
+### Using with Other Attributes
+
+Context menus support `[Ephemeral]`, `[NoDefer]`, and `[RequirePermissions]` like regular slash commands:
+
+```csharp
+[RequirePermissions(PermissionFlags.ManageMessages)]
+[MessageContextMenu("Delete Message")]
+[Ephemeral]
+public async Task DeleteMsgAsync(InteractionContext ctx)
+{
+    await ctx.RespondAsync("Message deleted.", ephemeral: true);
+}
+```
+
+## Context Object
 
 **By default, all commands automatically defer to prevent "The application did not respond" errors.**
 
