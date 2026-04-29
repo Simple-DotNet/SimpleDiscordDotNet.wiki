@@ -11,6 +11,8 @@ This page provides practical examples using SimpleDiscordDotNet's easy-to-use AP
 - [Using Context Helpers](#using-context-helpers)
 - [Permission Checks](#permission-checks)
 - [Formatting Text](#formatting-text)
+- [🆕 Bot Status & Presence](#bot-status--presence)
+- [🆕 Moderating Members](#moderating-members)
 
 ---
 
@@ -407,6 +409,67 @@ string spoiler = DiscordFormatting.Spoiler("Darth Vader is Luke's father");
 string quote = DiscordFormatting.Quote("To be or not to be");
 
 await bot.SendMessageAsync(channelId, $"{spoiler}\n\n{quote}");
+```
+
+---
+
+---
+
+## 🆕 Bot Status & Presence
+
+### Set a Game Activity
+```csharp
+await bot.SetGameAsync("Minecraft");          // "Playing Minecraft"
+```
+
+### Set Watching Status
+```csharp
+await bot.SetWatchingAsync("over the server");   // "Watching over the server"
+```
+
+### Set Listening Status
+```csharp
+await bot.SetListeningAsync("your commands");      // "Listening to your commands"
+```
+
+### Change Bot Status (Online/DND/Idle/Invisible)
+```csharp
+await bot.SetStatusAsync(PresenceStatus.DoNotDisturb);     // Red status
+await bot.SetStatusAsync(PresenceStatus.Idle);             // Yellow status
+```
+
+---
+
+## 🆕 Moderating Members
+
+### Kick, Ban, Unban
+```csharp
+await bot.KickMemberAsync(guildId, userId);
+await bot.BanMemberAsync(guildId, userId, deleteMessageDays: 7);
+await bot.UnbanMemberAsync(guildId, userId);
+```
+
+### Timeout a Member
+```csharp
+await bot.TimeoutMemberAsync(guildId, userId, TimeSpan.FromHours(1));
+await bot.RemoveTimeoutMemberAsync(guildId, userId);
+```
+
+### Role Assignment
+```csharp
+await bot.AddRoleToMemberAsync(guildId, userId, roleId);
+await bot.RemoveRoleFromMemberAsync(guildId, userId, roleId);
+```
+
+### Prune Inactive Members
+```csharp
+int? count = await bot.GetPruneCountAsync(guildId, days: 30);
+int? pruned = await bot.PruneMembersAsync(guildId, days: 7);
+```
+
+### Leave a Server
+```csharp
+await bot.LeaveGuildAsync(guildId);
 ```
 
 ---
