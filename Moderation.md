@@ -1,6 +1,6 @@
 # Moderation
 
-Complete guide to Discord server moderation features in SimpleDiscordNet v1.8.0+.
+Complete guide to Discord server moderation features in SimpleDiscordNet v1.9.0+.
 
 ## Table of Contents
 
