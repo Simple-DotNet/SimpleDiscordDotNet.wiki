@@ -1,4 +1,4 @@
-# Welcome to SimpleDiscordDotNet v1.9.0
+# Welcome to SimpleDiscordDotNet v1.10.0
 
 A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct access to Discord API v10 (REST + Gateway).
 
