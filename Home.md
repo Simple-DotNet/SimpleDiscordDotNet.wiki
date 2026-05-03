@@ -140,6 +140,22 @@ SimpleDiscordDotNet is designed with these principles:
 5. **AOT Ready** - Compatible with Native AOT compilation with 100% zero reflection
 6. **Well Documented** - Every public method has XML docs with examples
 
+## 🆕 What's New in v1.10.0
+
+### Critical Bug Fixes
+This release is a comprehensive hardening pass with fixes across the entire codebase:
+
+- **Rate Limiter Fix** — Route-to-bucket mapping corrected; ratelimiting is now fully functional. Deadlock in `AcquireAsync`/`UpdateFromResponseAsync` eliminated.
+- **Gateway Reliability** — `async void` heartbeat replaced with `async Task`; `ReceiveLoop` no longer dies on reconnect contention; heartbeat survives transient exceptions.
+- **Memory Safety** — `EntityCache` now has LRU eviction (max 100k users) with stale-entry draining; event handler leaks closed in `Shard`, `DiscordBot`.
+- **Thread Safety** — Dozens of race conditions fixed: `_ctsHeartbeat` TOCTOU, `PeerNode.AssignedShards` concurrent reads, `EntityCache` role array writes, `RemoveChannel`/`RemoveMember` atomicity.
+- **Autocomplete Fix** — `Focused` field now parsed from gateway; handler key includes subcommand group/subcommand paths; full AOT compatibility.
+- **AOT Compatibility** — Zero anonymous types remain in any serialization path. 30+ new `[JsonSerializable]` registrations. `IComponent` polymorphic serialization with `[JsonDerivedType]` for all 8 component types. All `object`/`object[]` payload properties replaced with typed alternatives.
+- **Double-Acknowledge Fix** — `InteractionContext` now guards against duplicate `DeferAsync`/`RespondAsync` calls (40060 errors).
+- **Dispose Safety** — Re-entrancy guards added to `DiscordBot`, `Shard`, `ShardCoordinator`; fire-and-forget tasks tracked and awaited on shutdown.
+
+See the [full changelog](https://github.com/Simple-DotNet/SimpleDiscordDotNet) for the complete list.
+
 ## 🆕 What's New in v1.9.0
 
 ### Bot Presence & Status
