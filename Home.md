@@ -1,4 +1,4 @@
-# Welcome to SimpleDiscordDotNet v1.10.0
+# Welcome to SimpleDiscordDotNet v1.10.9
 
 A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct access to Discord API v10 (REST + Gateway).
 
@@ -37,6 +37,8 @@ dotnet add package SimpleDiscordDotNet
 - **Memory-optimized** - Span<T> and Memory<T> APIs for 30-50% less GC pressure
 - **Horizontal sharding** - 3 modes: single process, multi-shard, or distributed coordinator/worker
 - **Enhanced InteractionContext** - Direct Member and Guild access without cache lookups
+- **🆕 v1.10.9: File attachments on responses** - Auto-defer + multipart upload for files on slash commands, followups, and edits
+- **🆕 v1.10.9: Typed entities** - `DiscordWebhook`, `DiscordSticker`, `DiscordInvite` for strongly-typed API results
 - **HTTPS-secured sharding** - TLS 1.3+ for distributed coordinator communication
 
 ### Rich Discord API v10 Support
@@ -139,6 +141,47 @@ SimpleDiscordDotNet is designed with these principles:
 4. **Modern C#** - Built with C# 14 and .NET 10 features including span-based APIs
 5. **AOT Ready** - Compatible with Native AOT compilation with 100% zero reflection
 6. **Well Documented** - Every public method has XML docs with examples
+
+## 🆕 What's New in v1.10.9
+
+### File Attachments on Interaction Responses
+```csharp
+// Single-file response — auto-defers behind the scenes
+[SlashCommand("chart", "Send a chart")]
+public async Task ChartAsync(InteractionContext ctx)
+{
+    await ctx.RespondAsync("Latest chart:",
+        fileName: "chart.png", fileData: GenerateChart());
+}
+
+// Followup with files (after manual or auto-defer)
+await ctx.FollowupAsync(new MessageBuilder()
+    .WithContent("Report ready:")
+    .AddFile("report.pdf", pdfBytes));
+
+// Edit original with updated file
+await ctx.EditOriginalResponseAsync(new MessageBuilder()
+    .WithContent("Updated:")
+    .AddFile("updated.png", newBytes));
+```
+
+### [Ephemeral] Propagation
+```csharp
+[Ephemeral]
+[SlashCommand("admin", "Admin only")]
+public async Task AdminAsync(InteractionContext ctx)
+{
+    // No ephemeral: true needed — follows [Ephemeral]
+    await ctx.FollowupAsync("Private response");
+    await ctx.FollowupAsync("Public override", ephemeral: false);
+}
+```
+
+### New Typed Entities
+`DiscordWebhook`, `DiscordSticker`, `DiscordInvite`, `DiscordStageInstance`, `DiscordScheduledEvent`, `DiscordAutoModerationRule` — webhook/sticker/invite/stage/scheduled-event/auto-mod API methods now return strongly-typed entities instead of `IEnumerable<object>`.
+
+### AOT Serialization Fixes
+Missing `[JsonSerializable]` registrations added: `DiscordMessage[]`, `IEnumerable<DiscordBan>`, `Nullable<int>`, plus all new entity types.
 
 ## 🆕 What's New in v1.10.0
 
