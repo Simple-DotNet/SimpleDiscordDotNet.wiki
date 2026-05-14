@@ -474,6 +474,41 @@ var builder = new MessageBuilder()
 await channel.SendMessageAsync(builder);
 ```
 
+**🆕 v1.10.9: Files on Interaction Responses**
+
+The SDK now auto-defers and sends files on initial interaction responses:
+
+```csharp
+// Simple single-file response — auto-defers for you
+[SlashCommand("chart", "Send a chart")]
+public async Task ChartAsync(InteractionContext ctx)
+{
+    byte[] chartBytes = GenerateChart();
+
+    await ctx.RespondAsync("Here's the chart:",
+        fileName: "chart.png",
+        fileData: chartBytes);
+}
+
+// Followup with files
+[SlashCommand("export", "Export data")]
+public async Task ExportAsync(InteractionContext ctx)
+{
+    await ctx.DeferAsync();
+
+    byte[] jsonBytes = Encoding.UTF8.GetBytes(GetJsonData());
+
+    await ctx.FollowupAsync(new MessageBuilder()
+        .WithContent("Here's the export:")
+        .AddFile("data.json", jsonBytes));
+}
+
+// Edit with files
+await ctx.EditOriginalResponseAsync(new MessageBuilder()
+    .WithContent("Updated report:")
+    .AddFile("updated.json", newData));
+```
+
 **MessageBuilder File Methods:**
 
 ```csharp
@@ -485,31 +520,6 @@ MessageBuilder AddFile(string fileName, Stream stream)
 
 // Asynchronous
 Task<MessageBuilder> AddFileAsync(string fileName, Stream stream, CancellationToken ct = default)
-```
-
-**Complete Example:**
-
-```csharp
-[SlashCommand("report", "Generate a report")]
-public async Task GenerateReport(InteractionContext ctx)
-{
-    await ctx.DeferAsync();
-
-    // Generate report data
-    var reportData = GenerateReportData();
-    var jsonBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(reportData));
-
-    var embed = new EmbedBuilder()
-        .WithTitle("Monthly Report")
-        .WithDescription("Your report is ready!")
-        .WithColor(0x00FF00);
-
-    var builder = new MessageBuilder()
-        .WithEmbed(embed)
-        .AddFile("report.json", jsonBytes);
-
-    await ctx.FollowupAsync(builder);
-}
 ```
 
 ## Best Practices
