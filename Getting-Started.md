@@ -151,6 +151,7 @@ public sealed class BasicCommands
 - Command names must be lowercase
 - `ephemeral: true` makes the response visible only to the user
 - No need to register commands manually - the source generator handles it!
+- **🆕 v1.10.9**: Add file attachments with `fileName` and `fileData` parameters — the SDK auto-defers for you
 
 ### 2. Set Up Your Bot
 
