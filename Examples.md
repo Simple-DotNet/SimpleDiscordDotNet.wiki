@@ -203,6 +203,57 @@ public async Task VerifyAsync(InteractionContext ctx)
 }
 ```
 
+### 🆕 v1.10.9: Reply with File Attachments
+```csharp
+[SlashCommand("chart", "Generate and send a chart")]
+public async Task ChartAsync(InteractionContext ctx)
+{
+    byte[] chartBytes = GenerateChart();
+
+    // SDK auto-defers and sends the file — no manual defer needed
+    await ctx.RespondAsync("Here's the latest chart:",
+        fileName: "chart.png",
+        fileData: chartBytes);
+}
+
+[SlashCommand("export", "Export data as files")]
+public async Task ExportAsync(InteractionContext ctx)
+{
+    byte[] jsonBytes = Encoding.UTF8.GetBytes(GetJsonData());
+    byte[] csvBytes = Encoding.UTF8.GetBytes(GetCsvData());
+
+    // Multiple files via MessageBuilder
+    await ctx.RespondAsync(new MessageBuilder()
+        .WithContent("Here's the exported data:")
+        .AddFile("data.json", jsonBytes)
+        .AddFile("data.csv", csvBytes));
+}
+
+// Followup with files (after deferring or auto-defer)
+[SlashCommand("report", "Generate a report")]
+public async Task ReportAsync(InteractionContext ctx)
+{
+    await ctx.DeferAsync();
+
+    byte[] pdf = GenerateReport();
+
+    await ctx.FollowupAsync(new MessageBuilder()
+        .WithContent("Report generated:")
+        .AddFile("report.pdf", pdf));
+}
+
+// Edit a message with an updated file
+[ButtonHandler("refresh_chart")]
+public async Task RefreshChartAsync(InteractionContext ctx)
+{
+    byte[] newChart = GenerateUpdatedChart();
+
+    await ctx.UpdateMessageAsync("Updated chart:",
+        fileName: "chart.png",
+        fileData: newChart);
+}
+```
+
 ---
 
 ## Using Context Helpers
