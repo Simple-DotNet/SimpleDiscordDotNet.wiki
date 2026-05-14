@@ -72,8 +72,8 @@ Task LeaveGuildAsync(string guildId, CancellationToken ct = default)
 ```csharp
 // Webhooks
 Task CreateWebhookAsync(string channelId, string name, string? avatarUrl = null)
-Task<IEnumerable<object>> GetChannelWebhooksAsync(string channelId)
-Task<IEnumerable<object>> GetGuildWebhooksAsync(string guildId)
+Task<IEnumerable<DiscordWebhook>> GetChannelWebhooksAsync(string channelId)
+Task<IEnumerable<DiscordWebhook>> GetGuildWebhooksAsync(string guildId)
 Task ModifyWebhookAsync(string webhookId, string? name = null, string? avatarUrl = null)
 Task DeleteWebhookAsync(string webhookId)
 
@@ -83,14 +83,14 @@ Task<DiscordEmoji?> ModifyEmojiAsync(string guildId, string emojiId, string? nam
 Task DeleteEmojiAsync(string guildId, string emojiId)
 
 // Stickers
-Task<IEnumerable<object>> GetGuildStickersAsync(string guildId)
-Task<object?> CreateStickerAsync(string guildId, string name, string description, string tags, string fileData)
+Task<IEnumerable<DiscordSticker>> GetGuildStickersAsync(string guildId)
+Task<DiscordSticker?> CreateStickerAsync(string guildId, string name, string description, string tags, string fileData)
 Task DeleteStickerAsync(string guildId, string stickerId)
 
 // Invites
-Task<object?> CreateInviteAsync(string channelId, int? maxAge = null, int? maxUses = null)
-Task<IEnumerable<object>> GetChannelInvitesAsync(string channelId)
-Task<IEnumerable<object>> GetGuildInvitesAsync(string guildId)
+Task<DiscordInvite?> CreateInviteAsync(string channelId, int? maxAge = null, int? maxUses = null)
+Task<IEnumerable<DiscordInvite>> GetChannelInvitesAsync(string channelId)
+Task<IEnumerable<DiscordInvite>> GetGuildInvitesAsync(string guildId)
 ```
 
 #### 🆕 v1.9.0: Bot User & Interaction Followups
@@ -110,19 +110,19 @@ Task DeleteFollowupAsync(string messageId)
 
 ```csharp
 // Stage instances
-Task<object?> CreateStageInstanceAsync(string channelId, string topic, int? privacyLevel = null)
-Task<object?> ModifyStageInstanceAsync(string channelId, string? topic = null)
+Task<DiscordStageInstance?> CreateStageInstanceAsync(string channelId, string topic, int? privacyLevel = null)
+Task<DiscordStageInstance?> ModifyStageInstanceAsync(string channelId, string? topic = null)
 Task DeleteStageInstanceAsync(string channelId)
 
 // Scheduled events
-Task<object?> CreateScheduledEventAsync(string guildId, object eventPayload)
-Task<object?> ModifyScheduledEventAsync(string guildId, string eventId, object eventPayload)
+Task<DiscordScheduledEvent?> CreateScheduledEventAsync(string guildId, object eventPayload)
+Task<DiscordScheduledEvent?> ModifyScheduledEventAsync(string guildId, string eventId, object eventPayload)
 Task DeleteScheduledEventAsync(string guildId, string eventId)
 
 // Auto-moderation
-Task<IEnumerable<object>> GetAutoModerationRulesAsync(string guildId)
-Task<object?> CreateAutoModerationRuleAsync(string guildId, object rulePayload)
-Task<object?> ModifyAutoModerationRuleAsync(string guildId, string ruleId, object rulePayload)
+Task<IEnumerable<DiscordAutoModerationRule>> GetAutoModerationRulesAsync(string guildId)
+Task<DiscordAutoModerationRule?> CreateAutoModerationRuleAsync(string guildId, object rulePayload)
+Task<DiscordAutoModerationRule?> ModifyAutoModerationRuleAsync(string guildId, string ruleId, object rulePayload)
 Task DeleteAutoModerationRuleAsync(string guildId, string ruleId)
 ```
 
@@ -370,21 +370,59 @@ Context for command execution with direct access to entities.
 | `ApplicationId` | `string` | Bot's application ID |
 | `GuildId` | `string?` | Guild ID (null in DMs) |
 | `ChannelId` | `string?` | Channel ID where interaction occurred |
-| `Member` | `DiscordMember?` | **🆕 v1.4.0:** Member object (null in DMs) - direct access without cache lookup |
-| `Guild` | `DiscordGuild?` | **🆕 v1.4.0:** Guild object (null in DMs) - direct access without cache lookup |
+| `User` | `DiscordUser?` | The user who triggered this interaction |
+| `Member` | `DiscordMember?` | **v1.4.0:** Member object (null in DMs) |
+| `Guild` | `DiscordGuild?` | **v1.4.0:** Guild object (null in DMs) |
 | `Channel` | `DiscordChannel?` | Current channel (from cache) |
+| `ShardId` | `int?` | Shard ID if using sharding |
 
-#### Methods
+#### Response Methods
 
-**Response Methods:**
 ```csharp
-Task RespondAsync(string content = null, Embed embed = null, bool ephemeral = false)
-Task RespondAsync(MessageBuilder builder, bool ephemeral = false)
-Task EditResponseAsync(string content = null, Embed embed = null)
-Task FollowUpAsync(string content = null, Embed embed = null, bool ephemeral = false)
-Task DeferAsync(bool ephemeral = false)
-Task UpdateMessageAsync(string content, IEnumerable<IComponent>? components = null)
+// Basic responses
+Task RespondAsync(string content = "", EmbedBuilder? embed = null,
+    bool ephemeral = false, string? fileName = null,
+    ReadOnlyMemory<byte>? fileData = null, CancellationToken ct = default)
+Task RespondAsync(MessageBuilder builder, bool ephemeral = false, CancellationToken ct = default)
+
+// Deferred / followup
+Task DeferAsync(bool ephemeral = false, CancellationToken ct = default)
+Task FollowupAsync(string content = "", EmbedBuilder? embed = null,
+    bool? ephemeral = null, CancellationToken ct = default)
+Task FollowupAsync(MessageBuilder builder, bool? ephemeral = null, CancellationToken ct = default)  // 🆕 v1.10.9
+
+// Edit responses
+Task<DiscordMessage?> EditOriginalResponseAsync(string content = "", EmbedBuilder? embed = null,
+    CancellationToken ct = default)
+Task<DiscordMessage?> EditOriginalResponseAsync(MessageBuilder builder, CancellationToken ct = default)  // 🆕 v1.10.9
+Task<DiscordMessage?> EditFollowupAsync(string messageId, string content = "",
+    EmbedBuilder? embed = null, CancellationToken ct = default)
+Task<DiscordMessage?> EditFollowupAsync(string messageId, MessageBuilder builder,
+    CancellationToken ct = default)  // 🆕 v1.10.9
+
+// Delete
+Task DeleteOriginalResponseAsync(CancellationToken ct = default)
+Task DeleteFollowupAsync(string messageId, CancellationToken ct = default)
+
+// Update component messages
+Task UpdateMessageAsync(string content, IEnumerable<IComponent>? components = null,
+    string? fileName = null, ReadOnlyMemory<byte>? fileData = null,
+    CancellationToken ct = default)  // 🆕 v1.10.9: file params
+Task UpdateMessageAsync(MessageBuilder builder, CancellationToken ct = default)
+
+// Convenience aliases
+Task ReplyAsync(string content, bool ephemeral = false, CancellationToken ct = default)
+Task ReplyEphemeralAsync(string content = "", EmbedBuilder? embed = null, CancellationToken ct = default)
+Task ReplyWithEmbedAsync(string content = "", EmbedBuilder? embed = null,
+    bool ephemeral = false, CancellationToken ct = default)
+Task ReplyWithButtonsAsync(string content, params Button[] buttons)
 ```
+
+**🆕 v1.10.9 File Attachment Notes:**
+- `RespondAsync` and `UpdateMessageAsync` auto-defer when files are present (Discord doesn't support files on type 4/7 callbacks)
+- `FollowupAsync` and `EditFollowupAsync` with `MessageBuilder` support multipart file uploads
+- Use `MessageBuilder.AddFile(fileName, bytes)` for multiple files
+- Use `fileName`/`fileData` params on string-based methods for a single file
 
 **Component Helpers:**
 ```csharp
@@ -410,7 +448,7 @@ int? GetComponentType()                              // Get component type (2=bu
 **Modal Helpers:**
 ```csharp
 string? GetModalValue(string customId)              // Get text input value from modal
-Task OpenModalAsync(string customId, string title, params object[] actionRows)
+Task OpenModalAsync(string customId, string title, params IComponent[] actionRows)
 ```
 
 ## 🆕 v1.8.0: Command Permissions
@@ -687,6 +725,134 @@ Task ModifyAsync(string content = null, Embed embed = null)
 Task AddReactionAsync(Emoji emoji)
 Task RemoveReactionAsync(Emoji emoji)
 ```
+
+### Webhook 🆕 v1.10.9
+
+Represents a Discord webhook.
+
+**Namespace:** `SimpleDiscordNet.Entities`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Id` | `string` | Webhook ID |
+| `Type` | `int?` | Webhook type (1=Incoming, 2=Channel Follower, 3=Application) |
+| `Guild_Id` | `string?` | Guild ID |
+| `Channel_Id` | `string` | Channel ID |
+| `User` | `DiscordUser?` | Creator user |
+| `Name` | `string?` | Default name |
+| `Avatar` | `string?` | Default avatar hash |
+| `Token` | `string?` | Webhook token |
+| `Application_Id` | `string?` | Bot application ID |
+| `Url` | `string?` | Webhook URL |
+
+### Sticker 🆕 v1.10.9
+
+Represents a Discord sticker.
+
+**Namespace:** `SimpleDiscordNet.Entities`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Id` | `string` | Sticker ID |
+| `Pack_Id` | `string?` | Parent pack ID |
+| `Name` | `string` | Sticker name |
+| `Description` | `string?` | Sticker description |
+| `Tags` | `string?` | Autocomplete/suggestion tags |
+| `Asset` | `string?` | Asset hash |
+| `Type` | `int?` | Sticker type (1=Standard, 2=Guild) |
+| `Format_Type` | `int?` | Format type (1=PNG, 2=APNG, 3=Lottie, 4=GIF) |
+| `Available` | `bool?` | Whether sticker is usable |
+| `Guild_Id` | `string?` | Guild ID |
+| `User` | `DiscordUser?` | Creator user |
+| `Sort_Value` | `int?` | Sort order |
+
+### Invite 🆕 v1.10.9
+
+Represents a Discord invite.
+
+**Namespace:** `SimpleDiscordNet.Entities`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Code` | `string` | Invite code |
+| `Guild` | `DiscordGuild?` | Partial guild object |
+| `Channel` | `DiscordChannel?` | Partial channel object |
+| `Inviter` | `DiscordUser?` | User who created the invite |
+| `Target_Type` | `int?` | Target type (1=Stream, 2=Embedded Application) |
+| `Target_User` | `DiscordUser?` | Target user |
+| `Approximate_Presence_Count` | `int?` | Approx online members |
+| `Approximate_Member_Count` | `int?` | Approx total members |
+| `Expires_At` | `DateTimeOffset?` | Expiration time |
+
+### StageInstance 🆕 v1.10.9
+
+Represents a Discord stage instance.
+
+**Namespace:** `SimpleDiscordNet.Entities`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Id` | `string` | Stage instance ID |
+| `Guild_Id` | `string` | Guild ID |
+| `Channel_Id` | `string` | Stage channel ID |
+| `Topic` | `string` | Stage topic |
+| `Privacy_Level` | `int?` | Privacy level (1=Public, 2=Guild Only) |
+| `Discoverable_Disabled` | `bool?` | Whether discoverable is disabled |
+| `Guild_Scheduled_Event_Id` | `string?` | Associated scheduled event ID |
+
+### ScheduledEvent 🆕 v1.10.9
+
+Represents a Discord guild scheduled event.
+
+**Namespace:** `SimpleDiscordNet.Entities`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Id` | `string` | Event ID |
+| `Guild_Id` | `string` | Guild ID |
+| `Channel_Id` | `string?` | Channel ID (null for EXTERNAL events) |
+| `Creator_Id` | `string?` | Creator user ID |
+| `Name` | `string` | Event name |
+| `Description` | `string?` | Event description |
+| `Scheduled_Start_Time` | `DateTimeOffset?` | Start time |
+| `Scheduled_End_Time` | `DateTimeOffset?` | End time |
+| `Privacy_Level` | `int?` | Privacy level (2=Guild Only) |
+| `Status` | `int?` | 1=Scheduled, 2=Active, 3=Completed, 4=Canceled |
+| `Entity_Type` | `int?` | 1=Stage, 2=Voice, 3=External |
+| `Entity_Id` | `string?` | Entity ID |
+| `Creator` | `DiscordUser?` | Event creator |
+| `User_Count` | `int?` | Interested user count |
+| `Image` | `string?` | Cover image hash |
+
+### AutoModerationRule 🆕 v1.10.9
+
+Represents a Discord auto-moderation rule.
+
+**Namespace:** `SimpleDiscordNet.Entities`
+
+#### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Id` | `string` | Rule ID |
+| `Guild_Id` | `string` | Guild ID |
+| `Name` | `string` | Rule name |
+| `Creator_Id` | `string` | Creator user ID |
+| `Event_Type` | `int?` | 1=Message Send, 2=Member Update |
+| `Trigger_Type` | `int?` | 1=Keyword, 2=Spam, 3=Keyword Preset, 4=Mention Spam |
+| `Enabled` | `bool?` | Whether rule is enabled |
+| `Exempt_Roles` | `string[]?` | Role IDs exempt from rule |
+| `Exempt_Channels` | `string[]?` | Channel IDs exempt from rule |
 
 ## 🆕 Observable Collections (v1.6.0)
 
