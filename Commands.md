@@ -448,7 +448,7 @@ public class InstantCommands
 
 ## Ephemeral Attribute (v1.6.5+)
 
-Mark a command or component handler to use ephemeral (private) responses by default. When applied, all responses from that handler will be visible only to the user who triggered the interaction.
+Mark a command or component handler to use ephemeral (private) responses by default. When applied, the auto-defer and all followup messages default to ephemeral.
 
 ### Usage
 
@@ -459,70 +459,33 @@ Apply `[Ephemeral]` to a method or class:
 [Ephemeral]
 public async Task SecretAsync(InteractionContext ctx)
 {
-    await ctx.RespondAsync("This message is only visible to you!");
+    // No ephemeral: true needed — follows [Ephemeral]
+    await ctx.FollowupAsync("This message is only visible to you!");
+
+    // Override per-message to make public
+    await ctx.FollowupAsync("But this one is public!", ephemeral: false);
 }
 ```
 
-### How It Works
+### How It Works 🆕 v1.10.9
 
-- If auto-defer is enabled, the defer will use `ephemeral: true`.
-- All subsequent `RespondAsync`, `EditResponseAsync`, and `FollowUpAsync` calls inherit the ephemeral setting.
-- The attribute works for slash commands, component handlers, and modal handlers.
-- Can be applied at the class level to make all handlers in that class ephemeral.
-
-### Class-Level Ephemeral
-
-```csharp
-[Ephemeral]
-[SlashCommandGroup("admin", "Admin commands")]
-public class AdminCommands
-{
-    [SlashCommand("ban", "Ban a user")]
-    public async Task BanAsync(InteractionContext ctx, DiscordUser user)
-    {
-        // This response will be ephemeral
-        await ctx.RespondAsync($"Banned {user.Username}");
-    }
-
-    [SlashCommand("kick", "Kick a user")]
-    public async Task KickAsync(InteractionContext ctx, DiscordUser user)
-    {
-        // This response will also be ephemeral
-        await ctx.RespondAsync($"Kicked {user.Username}");
-    }
-}
-```
-
-### Combining with Other Attributes
-
-You can combine `[Ephemeral]` with other attributes like `[NoDefer]`:
-
-```csharp
-[Ephemeral]
-[NoDefer]
-[ButtonHandler("secret_button")]
-public async Task HandleSecretButtonAsync(InteractionContext ctx)
-{
-    // Since we have NoDefer, we must manually defer with ephemeral: true
-    await ctx.DeferAsync(ephemeral: true);
-    await Task.Delay(1000);
-    await ctx.FollowupAsync("Done!");
-}
-```
+- Auto-defer uses `ephemeral: true` when `[Ephemeral]` is present.
+- **Followup propagation** — `FollowupAsync(string)` and `FollowupAsync(MessageBuilder)` now accept `bool? ephemeral` (default `null`), which means "follow the handler's ephemeral setting." When `[Ephemeral]` is present, followups default to ephemeral.
+- **RespondAsync propagation** — When already deferred (auto or manual), `RespondAsync` followups also default to ephemeral when the defer was ephemeral.
+- Use `ephemeral: false` to override the attribute for a specific message.
 
 ### Overriding Ephemeral
 
-You can still explicitly pass `ephemeral: false` to `RespondAsync` to override the attribute for a specific response:
+Pass `ephemeral: false` to any response method to override the `[Ephemeral]` attribute for that call:
 
 ```csharp
 [Ephemeral]
 [SlashCommand("toggle", "Toggle visibility")]
 public async Task ToggleAsync(InteractionContext ctx)
 {
-    // Override attribute to make response public
-    await ctx.RespondAsync("This is public!", ephemeral: false);
+    // Override attribute — this message is public
+    await ctx.FollowupAsync("This is public!", ephemeral: false);
 }
-```
 
 ### When to Use
 
@@ -589,23 +552,100 @@ await context.RespondAsync("Secret message", ephemeral: true);
 
 // Response with embed
 await context.RespondAsync(embed: myEmbed);
+
+// Response with embed and content
+await context.RespondAsync("Check this out:", embed: myEmbed);
 ```
 
-### Editing Responses
+### File Attachments 🆕 v1.10.9
+
+Send files in responses. The SDK automatically defers and sends files as a followup when
+used on the initial interaction response (Discord doesn't support attachments on type 4 callbacks):
 
 ```csharp
-// Edit deferred response
-await context.EditResponseAsync("Updated message");
+[SlashCommand("chart", "Send a chart")]
+public async Task ChartAsync(InteractionContext ctx)
+{
+    byte[] imageBytes = GenerateChartImage();
 
-// Edit with embed
-await context.EditResponseAsync(embed: newEmbed);
+    // Simple approach — auto-defers behind the scenes
+    await ctx.RespondAsync("Here's the latest chart:",
+        fileName: "chart.png",
+        fileData: imageBytes);
+}
+
+[SlashCommand("export", "Export data as JSON")]
+public async Task ExportAsync(InteractionContext ctx)
+{
+    byte[] jsonBytes = Encoding.UTF8.GetBytes(GenerateJson());
+
+    // With MessageBuilder for multiple attachments
+    await ctx.RespondAsync(new MessageBuilder()
+        .WithContent("Here's the exported data:")
+        .AddFile("data.json", jsonBytes)
+        .AddFile("schema.json", schemaBytes));
+}
 ```
 
 ### Follow-up Messages
 
 ```csharp
-// Send follow-up
-await context.FollowUpAsync("Additional message");
+// Send follow-up with text
+await context.FollowupAsync("Additional message");
+
+// Send follow-up with file attachments (v1.10.9+)
+await context.FollowupAsync(new MessageBuilder()
+    .WithContent("Here's the generated report:")
+    .AddFile("report.pdf", pdfBytes));
+```
+
+### Editing Responses
+
+```csharp
+// Edit the original response (no file)
+await context.EditOriginalResponseAsync("Updated message");
+
+// Edit original with file attachment (v1.10.9+)
+await context.EditOriginalResponseAsync(new MessageBuilder()
+    .WithContent("Updated with new chart:")
+    .AddFile("updated_chart.png", newChartBytes));
+
+// Edit a specific followup message
+await context.EditFollowupAsync(messageId, "Updated followup");
+
+// Edit followup with file attachment (v1.10.9+)
+await context.EditFollowupAsync(messageId, new MessageBuilder()
+    .WithContent("Updated report:")
+    .AddFile("new_report.pdf", updatedPdf));
+```
+
+### Updating Component Messages
+
+Update the original message in response to button/select interactions.
+Automatically defers the update (type 6) when files are present (v1.10.9+):
+
+```csharp
+[ButtonHandler("refresh_chart")]
+public async Task RefreshChartAsync(InteractionContext ctx)
+{
+    byte[] chart = GenerateUpdatedChart();
+
+    // Simple update with file — auto-defers
+    await ctx.UpdateMessageAsync("Latest data:",
+        fileName: "chart.png",
+        fileData: chart);
+}
+
+[ButtonHandler("toggle")]
+public async Task HandleToggleAsync(InteractionContext ctx)
+{
+    // Update with new components (no file)
+    var newButton = new Button("Toggled!", "toggle", style: 3);
+    await ctx.UpdateMessageAsync(
+        "Status: Enabled \u2705",
+        components: new[] { newButton }
+    );
+}
 ```
 
 ## Source Generation
