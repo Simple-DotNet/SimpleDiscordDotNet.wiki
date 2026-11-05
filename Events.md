@@ -44,23 +44,94 @@ public sealed class Greeter
 }
 ```
 
-| Attribute | Fires when |
-|-----------|-----------|
-| `[OnConnected]` | The bot connects |
-| `[OnGuildReady]`, `[OnGuildAdded]` | A guild finishes loading, or the bot joins one |
-| `[OnMessageCreated]`, `[OnMessageUpdated]`, `[OnMessageDeleted]` | A message changes |
-| `[OnDirectMessage]` | Someone DMs the bot |
-| `[OnMemberJoined]`, `[OnMemberLeft]`, `[OnMemberUpdated]` | A member changes |
-| `[OnReactionAdded]`, `[OnReactionRemoved]` | A reaction changes |
+Each attribute is `On` plus the event's name, and the method takes that event's data, or no parameters at all. A wrong type is a compile error, and the message tells you the right one.
 
-For any other event, name it with `[OnEvent]`:
+**Connection**
+
+| Attribute | Fires when | Method receives |
+|-----------|-----------|-----------------|
+| `[OnConnected]` | The bot connects | Nothing |
+| `[OnSessionResumed]` | The bot picks up after a brief disconnect | Nothing |
+| `[OnDisconnected]` | The bot loses its connection | `Exception?` |
+| `[OnError]` | Something goes wrong in the library or an event handler | `Exception` |
+
+**Servers**
+
+| Attribute | Fires when | Method receives |
+|-----------|-----------|-----------------|
+| `[OnGuildReady]` | A server finishes loading | `GuildEvent` |
+| `[OnGuildAdded]` | The bot joins a server | `GuildEvent` |
+| `[OnGuildUpdated]` | A server's settings change | `GuildEvent` |
+| `[OnGuildRemoved]` | The bot leaves a server | `string`, the server's ID |
+| `[OnGuildEmojisUpdated]` | A server's emojis change | `GuildEmojisUpdateEvent` |
+
+**Messages and reactions**
+
+| Attribute | Fires when | Method receives |
+|-----------|-----------|-----------------|
+| `[OnMessageCreated]` | A message is sent | `MessageCreateEvent` |
+| `[OnMessageUpdated]` | A message is edited | `MessageUpdateEvent` |
+| `[OnMessageDeleted]` | A message is deleted | `MessageEvent` |
+| `[OnMessagesBulkDeleted]` | Many messages are deleted at once | `MessageEvent` |
+| `[OnDirectMessage]` | Someone DMs the bot | `DirectMessageEvent` |
+| `[OnReactionAdded]`, `[OnReactionRemoved]` | A reaction changes | `ReactionEvent` |
+| `[OnChannelPinsUpdated]` | A message is pinned or unpinned | `ChannelPinsUpdateEvent` |
+| `[OnTypingStarted]` | Someone starts typing | `TypingStartEvent` |
+| `[OnPollVoteAdded]` | Someone votes on a poll | `PollVoteAddedEvent` |
+| `[OnPollVoteRemoved]` | Someone removes their vote | `PollVoteRemovedEvent` |
+
+**Members and moderation**
+
+| Attribute | Fires when | Method receives |
+|-----------|-----------|-----------------|
+| `[OnMemberJoined]`, `[OnMemberLeft]`, `[OnMemberUpdated]` | A member changes | `MemberEvent` |
+| `[OnBanAdded]`, `[OnBanRemoved]` | A user is banned or unbanned | `BanEvent` |
+| `[OnAuditLogEntryCreated]` | A new audit log entry appears | `AuditLogEvent` |
+| `[OnAutoModerationActionExecution]` | AutoMod takes action | `AutoModerationActionExecutionEvent` |
+| `[OnPresenceUpdated]` | Someone's status or activity changes | `PresenceUpdateEvent` |
+| `[OnVoiceStateUpdated]` | Someone joins, leaves or changes state in voice | `VoiceStateUpdateEvent` |
+
+**Channels, roles and threads**
+
+| Attribute | Fires when | Method receives |
+|-----------|-----------|-----------------|
+| `[OnChannelCreated]`, `[OnChannelUpdated]`, `[OnChannelDeleted]` | A channel changes | `ChannelEvent` |
+| `[OnRoleCreated]`, `[OnRoleUpdated]`, `[OnRoleDeleted]` | A role changes | `RoleEvent` |
+| `[OnThreadCreated]`, `[OnThreadUpdated]`, `[OnThreadDeleted]` | A thread changes | `ThreadEvent` |
+| `[OnThreadMembersUpdated]` | People join or leave a thread | `ThreadMembersUpdateEvent` |
+
+**Invites and scheduled events**
+
+| Attribute | Fires when | Method receives |
+|-----------|-----------|-----------------|
+| `[OnInviteCreated]` | An invite is created | `InviteCreateEvent` |
+| `[OnInviteDeleted]` | An invite is deleted | `InviteDeleteEvent` |
+| `[OnGuildScheduledEventCreated]` | A scheduled event is created | `GuildScheduledEventCreatedEvent` |
+| `[OnGuildScheduledEventUpdated]` | A scheduled event changes | `GuildScheduledEventUpdatedEvent` |
+| `[OnGuildScheduledEventDeleted]` | A scheduled event is deleted | `GuildScheduledEventDeletedEvent` |
+
+Many events need a matching intent, or Discord won't send them. See [Required Intents](#required-intents).
+
+### Handling Several Events
+
+Stack attributes to run one method for several events. Take no parameters when the events send different data.
 
 ```csharp
-[OnEvent(nameof(DiscordEvents.PollVoteAdded))]
-public void OnVote(PollVoteAddedEvent e) => Console.WriteLine("New vote");
+[OnBanAdded]
+[OnBanRemoved]
+public void BansChanged() => Console.WriteLine("The ban list changed");
 ```
 
-The method takes the event's data, or no parameters at all. A wrong type is a compile error. Exceptions go to `DiscordEvents.Error`.
+### Rarer Events
+
+Anything else on `DiscordEvents`, such as stage instances, webhooks and integrations, works with `[OnEvent]`:
+
+```csharp
+[OnEvent(nameof(DiscordEvents.WebhooksUpdated))]
+public void OnWebhooks(WebhooksUpdateEvent e) => Console.WriteLine("Webhooks changed");
+```
+
+Exceptions in these methods go to `DiscordEvents.Error`, so `[OnError]` is a handy place to log them.
 
 The class can be static, have a parameterless constructor, or [receive services](Configuration#dependency-injection).
 
@@ -230,6 +301,15 @@ DiscordEvents.GuildAdded -= OnGuildAdded;
 | `PresenceUpdated` | `GuildPresences` | Yes |
 | `VoiceStateUpdated` | `GuildVoiceStates` | No |
 | `ReactionAdded`, `ReactionRemoved` | `GuildMessageReactions` | No |
+| Guild, channel, role and thread events | `Guilds` | No |
+| `ChannelPinsUpdated` | `Guilds` | No |
+| `GuildEmojisUpdated` | `GuildEmojisAndStickers` | No |
+| `BanAdded`, `BanRemoved`, `AuditLogEntryCreated` | `GuildBans` | No |
+| `AutoModerationActionExecution` | `AutoModerationExecution` | No |
+| `TypingStarted` | `GuildMessageTyping` | No |
+| `PollVoteAdded`, `PollVoteRemoved` | `GuildMessagePolls` | No |
+| `InviteCreated`, `InviteDeleted` | `GuildInvites` | No |
+| Scheduled event events | `GuildScheduledEvents` | No |
 
 ## Next Steps
 

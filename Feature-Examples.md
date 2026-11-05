@@ -755,7 +755,49 @@ public async Task OnJoinAsync(MemberEvent e)
 }
 ```
 
-See [Event Attributes](Events#event-attributes) for the full list.
+**A moderation log:** post what happens to a staff channel. Replace the number with your own channel's ID. The bot needs the `GuildBans`, `GuildMembers` and `Guilds` intents for these. See [Required Intents](Events#required-intents).
+
+```csharp
+public sealed class ModLog(DiscordBot bot)
+{
+    private const ulong LogChannelId = 123456789012345678;
+
+    [OnBanAdded]
+    public Task OnBanAsync(BanEvent e)
+        => bot.SendMessageAsync(LogChannelId, $"🔨 {e.User.Username} was banned.");
+
+    [OnMemberLeft]
+    public Task OnLeaveAsync(MemberEvent e)
+        => bot.SendMessageAsync(LogChannelId, $"👋 {e.User.Username} left.");
+
+    [OnChannelDeleted]
+    public Task OnChannelGoneAsync(ChannelEvent e)
+        => bot.SendMessageAsync(LogChannelId, $"🗑️ #{e.Channel.Name} was deleted.");
+}
+```
+
+**Voice activity:** when `ChannelId` is empty, the person has left voice.
+
+```csharp
+[OnVoiceStateUpdated]
+public void OnVoice(VoiceStateUpdateEvent e)
+{
+    string action = e.ChannelId is null ? "left voice" : "joined voice";
+    Console.WriteLine($"User {e.UserId} {action}");
+}
+```
+
+**Logging problems:** catch errors from anywhere in your bot.
+
+```csharp
+[OnError]
+public void OnError(Exception ex) => Console.WriteLine($"Problem: {ex.Message}");
+
+[OnDisconnected]
+public void OnDrop() => Console.WriteLine("Disconnected. Reconnecting by itself...");
+```
+
+See [Event Attributes](Events#event-attributes) for every event.
 
 ## Bulk Bans
 

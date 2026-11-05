@@ -994,6 +994,7 @@ Runs [OnMemberJoined]-style event handlers. Generated code calls this.
 **Methods**
 
 - `static void Run(Func<ValueTask> handler)` - Starts a handler off the gateway's receive loop, so a slow one can't stall the connection. Exceptions are raised through DiscordEvents.Error.
+- `static void RunErrorHandler(Func<ValueTask> handler)` - Starts an [OnError] handler. If it fails, the failure isn't raised through DiscordEvents.Error, because that would run the same handler again and loop forever.
 - `static void Subscribe(Action subscribe)` - Connects an attribute-based handler to its event.
 
 ### GeneratedRegistry
@@ -1410,6 +1411,54 @@ A user picker. Use on a ulong for one user, or a ulong[] for several.
 
 Disables automatic deferral for the interaction handler. Apply to slash command methods, component/modal handler methods, or classes to take manual control of the interaction response. When applied to a class (e.g., SlashCommandGroup), all methods in that class will not auto-defer. Default behavior (without this attribute): automatic deferral is ENABLED. Use [NoDefer] to disable auto-defer and manually control responses using: - CancellationToken) for slash commands - CancellationToken) for components - CancellationToken) for immediate responses
 
+### OnAuditLogEntryCreatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a new audit log entry appears.
+
+### OnAutoModerationActionExecutionAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when AutoMod takes action.
+
+### OnBanAddedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a user is banned.
+
+### OnBanRemovedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a user is unbanned.
+
+### OnChannelCreatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a channel is created.
+
+### OnChannelDeletedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a channel is deleted.
+
+### OnChannelPinsUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a message is pinned or unpinned.
+
+### OnChannelUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a channel changes.
+
 ### OnCommandErrorAttribute
 
 `class` : `Attribute`
@@ -1427,6 +1476,18 @@ Runs when the bot connects.
 `class` : `OnEventAttribute`
 
 Runs when someone sends the bot a direct message.
+
+### OnDisconnectedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when the bot loses its connection. The library reconnects by itself.
+
+### OnErrorAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when something goes wrong in the library or in an event handler.
 
 ### OnEventAttribute
 
@@ -1448,11 +1509,59 @@ Runs a method when a DiscordEvents event fires. The method takes the event's dat
 
 Runs when the bot joins a guild.
 
+### OnGuildEmojisUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a guild's emojis change.
+
 ### OnGuildReadyAttribute
 
 `class` : `OnEventAttribute`
 
 Runs when a guild's data has finished loading.
+
+### OnGuildRemovedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when the bot leaves a guild. The method receives the guild's ID as a string.
+
+### OnGuildScheduledEventCreatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a scheduled event is created.
+
+### OnGuildScheduledEventDeletedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a scheduled event is deleted.
+
+### OnGuildScheduledEventUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a scheduled event changes.
+
+### OnGuildUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a guild's settings change.
+
+### OnInviteCreatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when an invite is created.
+
+### OnInviteDeletedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when an invite is deleted.
 
 ### OnMemberJoinedAttribute
 
@@ -1484,11 +1593,35 @@ Runs when a message is sent.
 
 Runs when a message is deleted.
 
+### OnMessagesBulkDeletedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when many messages are deleted at once.
+
 ### OnMessageUpdatedAttribute
 
 `class` : `OnEventAttribute`
 
 Runs when a message is edited.
+
+### OnPollVoteAddedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when someone votes on a poll.
+
+### OnPollVoteRemovedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when someone removes their poll vote.
+
+### OnPresenceUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when someone's online status or activity changes.
 
 ### OnReactionAddedAttribute
 
@@ -1501,6 +1634,66 @@ Runs when a reaction is added.
 `class` : `OnEventAttribute`
 
 Runs when a reaction is removed.
+
+### OnRoleCreatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a role is created.
+
+### OnRoleDeletedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a role is deleted.
+
+### OnRoleUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a role changes.
+
+### OnSessionResumedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when the bot picks up its session again after a brief disconnect.
+
+### OnThreadCreatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a thread is created.
+
+### OnThreadDeletedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a thread is deleted.
+
+### OnThreadMembersUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when people join or leave a thread.
+
+### OnThreadUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when a thread changes, such as being archived.
+
+### OnTypingStartedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when someone starts typing.
+
+### OnVoiceStateUpdatedAttribute
+
+`class` : `OnEventAttribute`
+
+Runs when someone joins, leaves or changes state in a voice channel.
 
 ### RequireBotPermissionsAttribute
 
