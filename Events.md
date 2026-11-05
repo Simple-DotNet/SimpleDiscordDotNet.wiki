@@ -2,330 +2,78 @@
 
 Handle Discord events to make your bot interactive and responsive.
 
-## Event System
-
-SimpleDiscordNet provides a strongly-typed event system through the `DiscordEvents` class.
-
 ## Subscribing to Events
 
-Access events through the bot instance:
+Events live on the static `DiscordEvents` class. Subscribe before calling `StartAsync` so you don't miss early events.
 
 ```csharp
-var bot = new DiscordBot(options);
+using SimpleDiscordNet;
+using SimpleDiscordNet.Events;
 
-bot.Events.Ready += async (sender, args) =>
+var bot = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMessages | DiscordIntents.MessageContent)
+    .Build();
+
+DiscordEvents.Connected += (sender, args) =>
 {
-    Console.WriteLine($"Bot is ready! Logged in as {bot.CurrentUser.Username}");
+    Console.WriteLine($"Connected as {bot.BotUser?.Username}");
 };
 
 await bot.StartAsync();
 ```
 
-## Common Events
+## Event Attributes
 
-### Ready Event
-
-Fired when the bot connects and is ready:
+You can also mark a method, with no subscribing. Put it in any class. These methods run off the receive loop, so they can safely take their time.
 
 ```csharp
-bot.Events.Ready += async (sender, args) =>
+using SimpleDiscordNet.Commands;
+using SimpleDiscordNet.Events;
+
+public sealed class Greeter
 {
-    Console.WriteLine($"Connected as {bot.CurrentUser.Username}");
-    Console.WriteLine($"Serving {bot.Guilds.Count} guilds");
-};
-```
-
-### Guild Events
-
-#### GuildCreated
-
-Fired when bot joins a guild or guild becomes available:
-
-```csharp
-bot.Events.GuildCreated += async (sender, guild) =>
-{
-    Console.WriteLine($"Joined guild: {guild.Name}");
-};
-```
-
-#### GuildUpdated
-
-Fired when guild is updated:
-
-```csharp
-bot.Events.GuildUpdated += async (sender, guild) =>
-{
-    Console.WriteLine($"Guild updated: {guild.Name}");
-};
-```
-
-#### GuildDeleted
-
-Fired when bot leaves a guild or guild becomes unavailable:
-
-```csharp
-bot.Events.GuildDeleted += async (sender, guildId) =>
-{
-    Console.WriteLine($"Left guild: {guildId}");
-};
-```
-
-### Message Events
-
-#### MessageCreated
-
-Fired when a message is sent:
-
-```csharp
-bot.Events.MessageCreated += async (sender, message) =>
-{
-    if (message.Author.IsBot) return;
-
-    Console.WriteLine($"{message.Author.Username}: {message.Content}");
-};
-```
-
-**Note:** Requires `MessageContent` intent for message content.
-
-#### MessageUpdated
-
-Fired when a message is edited:
-
-```csharp
-bot.Events.MessageUpdated += async (sender, message) =>
-{
-    Console.WriteLine($"Message {message.Id} was edited");
-};
-```
-
-#### MessageDeleted
-
-Fired when a message is deleted:
-
-```csharp
-bot.Events.MessageDeleted += async (sender, args) =>
-{
-    Console.WriteLine($"Message {args.MessageId} deleted in {args.ChannelId}");
-};
-```
-
-### Member Events
-
-#### GuildMemberAdded
-
-Fired when a user joins a guild:
-
-```csharp
-bot.Events.GuildMemberAdded += async (sender, member) =>
-{
-    var channel = await bot.GetChannelAsync(welcomeChannelId);
-    await channel.SendMessageAsync($"Welcome {member.User.Mention}!");
-};
-```
-
-**Note:** Requires `GuildMembers` intent (privileged).
-
-#### GuildMemberRemoved
-
-Fired when a user leaves or is kicked:
-
-```csharp
-bot.Events.GuildMemberRemoved += async (sender, args) =>
-{
-    Console.WriteLine($"{args.User.Username} left {args.Guild.Name}");
-};
-```
-
-#### GuildMemberUpdated
-
-Fired when member is updated (roles, nickname, etc.):
-
-```csharp
-bot.Events.GuildMemberUpdated += async (sender, member) =>
-{
-    Console.WriteLine($"Member updated: {member.User.Username}");
-};
-```
-
-### Role Events
-
-#### RoleCreated
-
-Fired when a role is created:
-
-```csharp
-bot.Events.RoleCreated += async (sender, role) =>
-{
-    Console.WriteLine($"Role created: {role.Name}");
-};
-```
-
-#### RoleUpdated
-
-Fired when a role is updated:
-
-```csharp
-bot.Events.RoleUpdated += async (sender, role) =>
-{
-    Console.WriteLine($"Role updated: {role.Name}");
-};
-```
-
-#### RoleDeleted
-
-Fired when a role is deleted:
-
-```csharp
-bot.Events.RoleDeleted += async (sender, args) =>
-{
-    Console.WriteLine($"Role deleted: {args.RoleId}");
-};
-```
-
-### Channel Events
-
-#### ChannelCreated
-
-Fired when a channel is created:
-
-```csharp
-bot.Events.ChannelCreated += async (sender, channel) =>
-{
-    Console.WriteLine($"Channel created: {channel.Name}");
-};
-```
-
-#### ChannelUpdated
-
-Fired when a channel is updated:
-
-```csharp
-bot.Events.ChannelUpdated += async (sender, channel) =>
-{
-    Console.WriteLine($"Channel updated: {channel.Name}");
-};
-```
-
-#### ChannelDeleted
-
-Fired when a channel is deleted:
-
-```csharp
-bot.Events.ChannelDeleted += async (sender, channel) =>
-{
-    Console.WriteLine($"Channel deleted: {channel.Name}");
-};
-```
-
-### Interaction Events
-
-#### InteractionCreated
-
-Fired when any interaction is received (commands, buttons, etc.):
-
-```csharp
-bot.Events.InteractionCreated += async (sender, interaction) =>
-{
-    Console.WriteLine($"Interaction: {interaction.Type}");
-};
-```
-
-**Note:** Command interactions are typically handled by the CommandService.
-
-### Other Gateway Events
-
-**🆕 v1.5.0:** Added support for previously unwired Discord gateway events:
-
-- **GuildEmojisUpdated** - Emoji updates within a guild.
-- **VoiceStateUpdated** - Voice state changes (user joins/leaves voice channels, mutes/deafens).
-- **PresenceUpdated** - Presence updates (user status, activities).
-- **TypingStarted** - Typing indicators in channels.
-- **WebhooksUpdated** - Webhook changes in a channel.
-- **InviteCreated** - New invites created.
-- **InviteDeleted** - Invite deletions.
-- **GuildIntegrationsUpdated** - Integration updates.
-
-These events are now fully wired in both single‑gateway and sharded modes and follow the same subscription pattern:
-
-```csharp
-bot.Events.VoiceStateUpdated += async (sender, voiceState) =>
-{
-    Console.WriteLine($"Voice state updated for user {voiceState.UserId}");
-};
-```
-
-See the `DiscordEvents` class for the complete list of available events.
-
-## Event Arguments
-
-Most events provide rich data objects:
-
-```csharp
-bot.Events.MessageCreated += async (sender, message) =>
-{
-    // Access message properties
-    var content = message.Content;
-    var author = message.Author;
-    var channel = message.Channel;
-    var guild = message.Guild; // null if DM
-
-    // Check if bot was mentioned
-    if (message.MentionedUsers.Any(u => u.Id == bot.CurrentUser.Id))
+    [OnMemberJoined]
+    public async Task WelcomeAsync(MemberEvent e)
     {
-        await message.Channel.SendMessageAsync("You mentioned me!");
+        await e.User.SendDMAsync($"Welcome to {e.Guild.Name}!");
     }
-};
+
+    [OnConnected]
+    public void Ready() => Console.WriteLine("Connected!");
+}
 ```
 
-## Async Event Handlers
+| Attribute | Fires when |
+|-----------|-----------|
+| `[OnConnected]` | The bot connects |
+| `[OnGuildReady]`, `[OnGuildAdded]` | A guild finishes loading, or the bot joins one |
+| `[OnMessageCreated]`, `[OnMessageUpdated]`, `[OnMessageDeleted]` | A message changes |
+| `[OnDirectMessage]` | Someone DMs the bot |
+| `[OnMemberJoined]`, `[OnMemberLeft]`, `[OnMemberUpdated]` | A member changes |
+| `[OnReactionAdded]`, `[OnReactionRemoved]` | A reaction changes |
 
-All event handlers support async/await:
+For any other event, name it with `[OnEvent]`:
 
 ```csharp
-bot.Events.GuildMemberAdded += async (sender, member) =>
-{
-    // Async operations
-    var channel = await bot.GetChannelAsync(channelId);
-    await channel.SendMessageAsync($"Welcome {member.User.Username}!");
-
-    // Add default role
-    var role = member.Guild.Roles.First(r => r.Name == "Member");
-    await member.AddRoleAsync(role);
-};
+[OnEvent(nameof(DiscordEvents.PollVoteAdded))]
+public void OnVote(PollVoteAddedEvent e) => Console.WriteLine("New vote");
 ```
 
-## Multiple Handlers
+The method takes the event's data, or no parameters at all. A wrong type is a compile error. Exceptions go to `DiscordEvents.Error`.
 
-Subscribe multiple handlers to the same event:
+The class can be static, have a parameterless constructor, or [receive services](Configuration#dependency-injection).
 
-```csharp
-bot.Events.MessageCreated += LogMessage;
-bot.Events.MessageCreated += CheckForSpam;
-bot.Events.MessageCreated += UpdateUserStats;
+## Keep Handlers Quick
 
-async Task LogMessage(object sender, Message message) { /* ... */ }
-async Task CheckForSpam(object sender, Message message) { /* ... */ }
-async Task UpdateUserStats(object sender, Message message) { /* ... */ }
-```
-
-## Unsubscribing from Events
-
-Remove event handlers when needed:
+Handlers run on the gateway's receive loop, so a handler that blocks holds up every event behind it. A long block can even look like a dead connection. Use `async` and `await` for anything slow, and catch exceptions inside async handlers.
 
 ```csharp
-bot.Events.MessageCreated -= LogMessage;
-```
-
-## Error Handling
-
-Always handle errors in event handlers:
-
-```csharp
-bot.Events.MessageCreated += async (sender, message) =>
+DiscordEvents.MessageCreated += async (sender, e) =>
 {
     try
     {
-        // Event logic
+        await SaveToDatabaseAsync(e.Content);
     }
     catch (Exception ex)
     {
@@ -334,65 +82,157 @@ bot.Events.MessageCreated += async (sender, message) =>
 };
 ```
 
+Slash command and component handlers don't have this limit. They run off the receive loop automatically.
+
+## Connection Events
+
+```csharp
+DiscordEvents.Connected += (sender, args) => Console.WriteLine("Ready");
+DiscordEvents.SessionResumed += (sender, args) => Console.WriteLine("Resumed, no events were missed");
+DiscordEvents.Disconnected += (sender, ex) => Console.WriteLine($"Disconnected: {ex?.Message}");
+DiscordEvents.Error += (sender, ex) => Console.WriteLine($"Error: {ex.Message}");
+DiscordEvents.Log += (sender, log) => Console.WriteLine($"[{log.Level}] {log.Message}");
+```
+
+The library reconnects by itself. `Disconnected` fires once per outage, followed by `SessionResumed` if the session survived or `Connected` if it had to start a new one.
+
+It stops reconnecting only when Discord says retrying can't help, such as with a bad token (4004) or a privileged intent that isn't enabled (4014). `Disconnected` carries the reason.
+
+## Guild Events
+
+```csharp
+DiscordEvents.GuildAdded += (sender, e) => Console.WriteLine($"Joined {e.Guild.Name}");
+DiscordEvents.GuildUpdated += (sender, e) => Console.WriteLine($"Updated {e.Guild.Name}");
+DiscordEvents.GuildRemoved += (sender, guildId) => Console.WriteLine($"Left {guildId}");
+
+// All channels and members for the guild are cached
+DiscordEvents.GuildReady += (sender, e) => Console.WriteLine($"{e.Guild.Name} is fully loaded");
+```
+
+`GuildAdded` also fires for existing guilds when the bot connects. A Discord outage doesn't count as leaving, so `GuildRemoved` doesn't fire for one and the cached guild stays.
+
+## Message Events
+
+```csharp
+DiscordEvents.MessageCreated += async (sender, e) =>
+{
+    if (e.Author.IsBot) return;
+
+    Console.WriteLine($"{e.Author.Username}: {e.Content}");
+
+    if (e.Content == "!ping")
+    {
+        await e.Channel.SendMessageAsync("Pong!");
+    }
+};
+
+DiscordEvents.MessageUpdated += (sender, e) => Console.WriteLine($"Edited {e.MessageId}: {e.Content}");
+DiscordEvents.MessageDeleted += (sender, e) => Console.WriteLine($"Deleted {e.MessageId} in {e.ChannelId}");
+```
+
+`e.Guild` is null in DMs. Reading `e.Content` requires the `MessageContent` intent.
+
+### Direct Messages
+
+DMs raise `MessageCreated` and `DirectMessageReceived`. Both need the `DirectMessages` intent.
+
+```csharp
+DiscordEvents.DirectMessageReceived += (sender, e) =>
+{
+    Console.WriteLine($"DM from {e.Message.Author.Username}: {e.Message.Content}");
+};
+```
+
+## Member Events
+
+These need the privileged `GuildMembers` intent.
+
+```csharp
+DiscordEvents.MemberJoined += async (sender, e) =>
+{
+    DiscordChannel? welcome = e.Guild.Channels.FirstOrDefault(c => c.Name == "welcome");
+    if (welcome is not null)
+    {
+        await welcome.SendMessageAsync($"Welcome {e.User.Username}!");
+    }
+};
+
+DiscordEvents.MemberUpdated += (sender, e) => Console.WriteLine($"Updated {e.User.Username}");
+DiscordEvents.MemberLeft += (sender, e) => Console.WriteLine($"{e.User.Username} left {e.Guild.Name}");
+```
+
+## Role, Channel and Thread Events
+
+```csharp
+DiscordEvents.RoleCreated += (sender, e) => Console.WriteLine($"Role created: {e.Role.Name}");
+DiscordEvents.RoleUpdated += (sender, e) => Console.WriteLine($"Role updated: {e.Role.Name}");
+DiscordEvents.RoleDeleted += (sender, e) => Console.WriteLine($"Role deleted: {e.Role.Id}");
+
+DiscordEvents.ChannelCreated += (sender, e) => Console.WriteLine($"Channel created: {e.Channel.Name}");
+DiscordEvents.ChannelUpdated += (sender, e) => Console.WriteLine($"Channel updated: {e.Channel.Name}");
+DiscordEvents.ChannelDeleted += (sender, e) => Console.WriteLine($"Channel deleted: {e.Channel.Name}");
+
+DiscordEvents.ThreadCreated += (sender, e) => Console.WriteLine($"Thread created: {e.Thread.Name}");
+DiscordEvents.ThreadMembersUpdated += (sender, e) => Console.WriteLine($"{e.AddedUserIds.Length} joined thread {e.ThreadId}");
+DiscordEvents.ChannelPinsUpdated += (sender, e) => Console.WriteLine($"Pins changed in {e.ChannelId}");
+```
+
+## Interaction Events
+
+`InteractionCreated` fires for every interaction, before your handler runs. It's useful for logging. Use `[SlashCommand]` and the component attributes to respond.
+
+```csharp
+DiscordEvents.InteractionCreated += (sender, e) => Console.WriteLine($"Interaction: {e.Type}");
+```
+
+## Other Events
+
+These follow the same pattern. See the `DiscordEvents` class for the full list.
+
+| Event | Fires when |
+|-------|-----------|
+| `ReactionAdded`, `ReactionRemoved` | A reaction is added or removed |
+| `BanAdded`, `BanRemoved` | A user is banned or unbanned |
+| `AuditLogEntryCreated` | A new audit log entry appears |
+| `VoiceStateUpdated` | A user joins, leaves or changes voice state |
+| `PresenceUpdated` | A user's status changes |
+| `TypingStarted` | A user starts typing |
+| `InviteCreated`, `InviteDeleted` | An invite changes |
+| `WebhooksUpdated` | A channel's webhooks change |
+| `GuildEmojisUpdated` | A guild's emojis change |
+| `AutoModerationActionExecution` | AutoMod takes action |
+| `PollVoteAdded`, `PollVoteRemoved` | Someone votes on a poll |
+| `ThreadMemberUpdated` | The bot's own membership of a thread changes |
+| `ThreadListSynced` | The bot gains access to a channel and receives its active threads |
+| `GatewayRateLimited` | Discord rejects a gateway request as too frequent. Member requests are retried for you |
+
+## Unsubscribing
+
+Keep a reference to your handler so you can remove it:
+
+```csharp
+void OnGuildAdded(object? sender, GuildEvent e) => Console.WriteLine(e.Guild.Name);
+
+DiscordEvents.GuildAdded += OnGuildAdded;
+DiscordEvents.GuildAdded -= OnGuildAdded;
+```
+
+`DiscordEvents.UnsubscribeAll()` removes every handler, which is useful at shutdown.
+
 ## Required Intents
 
-Some events require specific intents:
-
-| Event | Required Intent | Privileged |
+| Event | Required intent | Privileged |
 |-------|----------------|-----------|
-| MessageCreated | `GuildMessages` or `DirectMessages` | No |
-| Message content | `MessageContent` | Yes |
-| GuildMemberAdded | `GuildMembers` | Yes |
-| GuildMemberUpdated | `GuildMembers` | Yes |
-
-## Best Practices
-
-1. **Use async/await** - All handlers support async operations
-2. **Handle errors** - Catch exceptions in event handlers
-3. **Check intents** - Ensure you have required intents enabled
-4. **Avoid blocking** - Don't perform long operations synchronously
-5. **Check for bots** - Filter bot messages if needed: `if (message.Author.IsBot) return;`
-6. **Null checks** - Some properties may be null (e.g., `message.Guild` in DMs)
-
-## Example: Auto-Moderation
-
-```csharp
-bot.Events.MessageCreated += async (sender, message) =>
-{
-    if (message.Author.IsBot) return;
-
-    // Check for spam
-    if (message.Content.Length > 2000 || message.Content.Contains("spam"))
-    {
-        await message.DeleteAsync();
-        await message.Author.SendMessageAsync("Please don't spam!");
-    }
-};
-```
-
-## Example: Welcome System
-
-```csharp
-bot.Events.GuildMemberAdded += async (sender, member) =>
-{
-    var channel = member.Guild.Channels
-        .FirstOrDefault(c => c.Name == "welcome");
-
-    if (channel != null)
-    {
-        var embed = new EmbedBuilder()
-            .WithTitle($"Welcome {member.User.Username}!")
-            .WithDescription("Thanks for joining our server!")
-            .WithColor(DiscordColor.Green)
-            .Build();
-
-        await channel.SendMessageAsync(embed: embed);
-    }
-};
-```
+| `MessageCreated` in guilds | `GuildMessages` | No |
+| `MessageCreated` in DMs, `DirectMessageReceived` | `DirectMessages` | No |
+| Message text in `e.Content` | `MessageContent` | Yes |
+| `MemberJoined`, `MemberUpdated`, `MemberLeft` | `GuildMembers` | Yes |
+| `PresenceUpdated` | `GuildPresences` | Yes |
+| `VoiceStateUpdated` | `GuildVoiceStates` | No |
+| `ReactionAdded`, `ReactionRemoved` | `GuildMessageReactions` | No |
 
 ## Next Steps
 
-- [Commands](Commands.md) - Create slash commands
-- [Embeds](Embeds.md) - Create rich embed messages
-- [API Reference](API-Reference.md) - Full API documentation
+- [Commands](Commands) - Create slash commands
+- [Embeds](Embeds) - Create rich embed messages
+- [API Reference](API-Reference) - Full API documentation

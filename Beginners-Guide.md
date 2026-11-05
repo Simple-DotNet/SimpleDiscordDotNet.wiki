@@ -139,6 +139,7 @@ Replace the contents of `Program.cs` with:
 
 ```csharp
 using SimpleDiscordNet;
+using SimpleDiscordNet.Events;
 
 // Get token from token.txt file
 string? token = File.ReadAllText("token.txt").Trim();
@@ -155,7 +156,7 @@ var bot = DiscordBot.NewBuilder()
     .Build();
 
 // Log when bot connects
-bot.OnConnected += (sender, e) =>
+DiscordEvents.Connected += (sender, e) =>
 {
     Console.WriteLine("Bot connected! Press Ctrl+C to stop.");
 };
@@ -223,11 +224,10 @@ public sealed class MyCommands
     }
 
     [SlashCommand("echo", "Repeat your message")]
-    [SlashCommandOption("message", "The message to repeat", OptionType.String, required: true)]
-    public async Task EchoAsync(InteractionContext ctx)
+    public async Task EchoAsync(InteractionContext ctx,
+        [CommandOption("message", "The message to repeat")] string message)
     {
-        string? message = ctx.GetOption("message");
-        await ctx.RespondAsync(message ?? "No message provided");
+        await ctx.RespondAsync(message);
     }
 }
 ```
@@ -253,7 +253,7 @@ Guild commands update instantly (perfect for testing).
 
 ```csharp
 // After bot.StartAsync()
-await bot.SyncSlashCommandsAsync();
+await bot.SyncGlobalCommandsAsync();
 ```
 
 Global commands take up to 1 hour to update (use for production).
@@ -302,17 +302,16 @@ var embed = new EmbedBuilder()
     .WithFooter("Bot made with SimpleDiscordNet")
     .WithTimestamp(DateTimeOffset.Now);
 
-await channel.SendMessageAsync(embed: embed);
+await channel.SendMessageAsync("", embed);
 ```
 
 ### Sending Buttons
 
 ```csharp
-var button = new Button("Click me!", "my_button_id", ButtonStyle.Primary);
-
+// Button styles: 1 = primary, 2 = secondary, 3 = success, 4 = danger
 var message = new MessageBuilder()
     .WithContent("Click the button below!")
-    .WithComponents(button);
+    .WithButton("Click me!", "my_button_id", style: 1);
 
 await channel.SendMessageAsync(message);
 ```
@@ -320,10 +319,10 @@ await channel.SendMessageAsync(message);
 ### Handling Button Clicks
 
 ```csharp
-[Component("my_button_id")]
+[ButtonHandler("my_button_id")]
 public async Task HandleButtonAsync(InteractionContext ctx)
 {
-    await ctx.RespondAsync("You clicked the button! ✨");
+    await ctx.FollowupAsync("You clicked the button! ✨");
 }
 ```
 
@@ -337,27 +336,25 @@ Events let your bot react to things happening in Discord.
 using SimpleDiscordNet.Events;
 
 // In your bot setup
-bot.OnMessageCreated += async (sender, e) =>
+DiscordEvents.MessageCreated += async (sender, e) =>
 {
-    var message = e.Message;
-
     // Ignore bot messages
-    if (message.Author.IsBot) return;
+    if (e.Author.IsBot) return;
 
     // Respond to mentions
-    if (message.Content.Contains($"<@{bot.CurrentUser?.Id}>"))
+    if (e.Content.Contains($"<@{bot.BotUser?.Id}>"))
     {
-        var channel = DiscordContext.GetChannel(message.ChannelId);
-        if (channel != null)
-            await channel.SendMessageAsync("You mentioned me!");
+        await e.Channel.SendMessageAsync("You mentioned me!");
     }
 };
 ```
 
 ### Member Joined Event
 
+This event needs the privileged `GuildMembers` intent.
+
 ```csharp
-bot.OnGuildMemberAdded += async (sender, e) =>
+DiscordEvents.MemberJoined += async (sender, e) =>
 {
     var member = e.Member;
     var guild = e.Guild;
@@ -378,7 +375,7 @@ bot.OnGuildMemberAdded += async (sender, e) =>
 ### Role Added Event
 
 ```csharp
-bot.OnRoleCreated += (sender, e) =>
+DiscordEvents.RoleCreated += (sender, e) =>
 {
     Console.WriteLine($"New role created: {e.Role.Name}");
 };
@@ -389,23 +386,22 @@ bot.OnRoleCreated += (sender, e) =>
 ### Auto-Delete Messages After Delay
 
 ```csharp
+[Ephemeral] // Only the person who ran the command sees the confirmation
 [SlashCommand("tempannounce", "Send a temporary announcement")]
-[SlashCommandOption("message", "The message", OptionType.String, required: true)]
-public async Task TempAnnounceAsync(InteractionContext ctx)
+public async Task TempAnnounceAsync(InteractionContext ctx,
+    [CommandOption("message", "The message")] string message)
 {
-    string? message = ctx.GetOption("message");
-
     // Send the message
-    var sent = await ctx.Channel?.SendMessageAsync(message ?? "")!;
+    var sent = await ctx.Channel!.SendMessageAsync(message);
 
     // Confirm to user
-    await ctx.RespondAsync("Announcement sent! It will be deleted in 10 seconds.", ephemeral: true);
+    await ctx.RespondAsync("Announcement sent! It will be deleted in 10 seconds.");
 
     // Wait 10 seconds
     await Task.Delay(TimeSpan.FromSeconds(10));
 
     // Delete the message
-    await sent.DeleteAsync();
+    await sent!.DeleteAsync();
 }
 ```
 
@@ -415,21 +411,17 @@ public async Task TempAnnounceAsync(InteractionContext ctx)
 [SlashCommand("rolemenu", "Create a role selection menu")]
 public async Task RoleMenuAsync(InteractionContext ctx)
 {
-    var buttons = new[]
-    {
-        new Button("Get Updates", "role_updates", ButtonStyle.Primary),
-        new Button("Get Events", "role_events", ButtonStyle.Success),
-        new Button("Get News", "role_news", ButtonStyle.Secondary)
-    };
-
     var message = new MessageBuilder()
         .WithContent("Select roles to receive notifications:")
-        .WithComponents(buttons);
+        .WithButton("Get Updates", "role_updates", style: 1)
+        .WithButton("Get Events", "role_events", style: 3)
+        .WithButton("Get News", "role_news", style: 2);
 
     await ctx.RespondAsync(message);
 }
 
-[Component("role_updates")]
+[Ephemeral]
+[ButtonHandler("role_updates")]
 public async Task RoleUpdatesAsync(InteractionContext ctx)
 {
     var member = ctx.Member;
@@ -437,29 +429,21 @@ public async Task RoleUpdatesAsync(InteractionContext ctx)
 
     ulong roleId = 123456789; // Your role ID
     await member.AddRoleAsync(roleId);
-    await ctx.RespondAsync("Role added! ✅", ephemeral: true);
+    await ctx.RespondAsync("Role added! ✅");
 }
 ```
 
 ### Moderator-Only Commands
 
 ```csharp
+[Ephemeral]
+[RequirePermissions(PermissionFlags.KickMembers)] // Hides the command from everyone else
 [SlashCommand("kick", "Kick a user")]
-[SlashCommandOption("user", "User to kick", OptionType.User, required: true)]
-public async Task KickAsync(InteractionContext ctx)
+public async Task KickAsync(InteractionContext ctx,
+    [CommandOption("user", "User to kick")] DiscordMember target)
 {
-    var member = ctx.Member;
-    if (member == null) return;
-
-    // Check if user has kick permissions (permission value for KICK_MEMBERS is 2)
-    if ((member.Permissions & 2) == 0)
-    {
-        await ctx.RespondAsync("❌ You don't have permission to kick members!", ephemeral: true);
-        return;
-    }
-
-    // Your kick logic here
-    await ctx.RespondAsync("User kicked!", ephemeral: true);
+    await target.KickAsync();
+    await ctx.RespondAsync($"Kicked {target.DisplayName}.");
 }
 ```
 
@@ -467,22 +451,33 @@ public async Task KickAsync(InteractionContext ctx)
 
 Congratulations! You now know the basics of creating Discord bots. Here's what to learn next:
 
+### Try These Next
+
+**[Feature Examples](Feature-Examples)** shows every feature with a simple example and a more realistic one. Good first ones to try:
+
+- **Reply by returning** - `public string Ping() => "Pong!";`
+- **Cooldowns** - Add `[Cooldown(10)]` above a command
+- **Choice lists** - Use an enum as a parameter
+- **Yes or no questions** - `await ctx.ConfirmAsync("Are you sure?")`
+- **Forms** - Make a pop-up form from a simple class
+- **Welcome messages** - Add `[OnMemberJoined]` to a method
+
 ### Intermediate Topics
 
-1. **[Working with Entities](Entities.md)** - Deep dive into channels, guilds, members, and more
-2. **[Commands](Commands.md)** - Advanced command patterns, modals, and select menus
-3. **[Events](Events.md)** - Complete list of all gateway events
+1. **[Working with Entities](Entities)** - Deep dive into channels, guilds, members, and more
+2. **[Commands](Commands)** - Advanced command patterns, modals, and select menus
+3. **[Events](Events)** - Complete list of all gateway events
 
 ### Advanced Topics
 
-4. **[Configuration](Configuration.md)** - Dependency injection, logging, and advanced setup
-5. **[Sharding](Sharding.md)** - Scale your bot across multiple processes
-6. **[Rate Limit Monitoring](Rate-Limit-Monitoring.md)** - Monitor API usage and prevent rate limits
+4. **[Configuration](Configuration)** - Dependency injection, logging, and advanced setup
+5. **[Sharding](Sharding)** - Scale your bot across multiple processes
+6. **[Rate Limit Monitoring](Rate-Limit-Monitoring)** - Monitor API usage and prevent rate limits
 
 ### Resources
 
-- **[API Reference](API-Reference.md)** - Complete API documentation
-- **[FAQ](FAQ.md)** - Common questions and troubleshooting
+- **[API Reference](API-Reference)** - Complete API documentation
+- **[FAQ](FAQ)** - Common questions and troubleshooting
 - **Discord Developer Portal** - [discord.com/developers/docs](https://discord.com/developers/docs)
 
 ## Tips for Success
@@ -491,7 +486,7 @@ Congratulations! You now know the basics of creating Discord bots. Here's what t
 2. **Test Locally** - Use a test server to avoid spamming your main server
 3. **Read Error Messages** - They usually tell you exactly what's wrong
 4. **Check Intents** - Many features require specific intents to be enabled
-5. **Use Ephemeral Responses** - For error messages or confirmations, use `ephemeral: true`
+5. **Use Ephemeral Responses** - Put `[Ephemeral]` on a handler so only the user sees its replies. Commands defer automatically, and Discord keeps whichever visibility the defer used
 6. **Join the Community** - Ask questions in Discord bot development servers
 
 ## Common Issues
@@ -539,25 +534,18 @@ public sealed class BotCommands
     }
 
     [SlashCommand("poll", "Create a simple poll")]
-    [SlashCommandOption("question", "The poll question", OptionType.String, required: true)]
-    public async Task PollAsync(InteractionContext ctx)
+    public async Task PollAsync(InteractionContext ctx,
+        [CommandOption("question", "The poll question")] string question)
     {
-        string? question = ctx.GetOption("question");
-
         var embed = new EmbedBuilder()
             .WithTitle("📊 Poll")
             .WithDescription(question)
             .WithColor(0xFFAA00);
 
-        var buttons = new[]
-        {
-            new Button("👍 Yes", "poll_yes", ButtonStyle.Success),
-            new Button("👎 No", "poll_no", ButtonStyle.Danger)
-        };
-
         var message = new MessageBuilder()
-            .WithEmbed(embed.Build())
-            .WithComponents(buttons);
+            .WithEmbed(embed)
+            .WithButton("👍 Yes", "poll_yes", style: 3)
+            .WithButton("👎 No", "poll_no", style: 4);
 
         await ctx.RespondAsync(message);
     }
@@ -577,17 +565,17 @@ class Program
 
         var bot = DiscordBot.NewBuilder()
             .WithToken(token)
-            .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMessages | DiscordIntents.MessageContent)
+            .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMessages | DiscordIntents.GuildMembers | DiscordIntents.MessageContent)
             .Build();
 
         // Event: Bot connected
-        bot.OnConnected += (sender, e) =>
+        DiscordEvents.Connected += (sender, e) =>
         {
-            Console.WriteLine($"✅ Connected as {bot.CurrentUser?.Username}");
+            Console.WriteLine($"✅ Connected as {bot.BotUser?.Username}");
         };
 
         // Event: New member joined
-        bot.OnGuildMemberAdded += async (sender, e) =>
+        DiscordEvents.MemberJoined += async (sender, e) =>
         {
             var welcomeChannel = e.Guild.Channels.FirstOrDefault(c => c.Name == "welcome");
             if (welcomeChannel != null)

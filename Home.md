@@ -1,4 +1,4 @@
-# Welcome to SimpleDiscordDotNet v1.10.9
+# Welcome to SimpleDiscordDotNet
 
 A lightweight, dependency-free Discord bot SDK for .NET 10 that provides direct access to Discord API v10 (REST + Gateway).
 
@@ -21,7 +21,7 @@ dotnet add package SimpleDiscordDotNet
 ```
 
 **NuGet:** https://www.nuget.org/packages/SimpleDiscordDotNet/
-**GitHub:** https://github.com/SimpleDiscordNet/SimpleDiscordNet
+**GitHub:** https://github.com/Simple-DotNet/SimpleDiscordDotNet
 
 ## ✨ Key Features
 
@@ -33,13 +33,11 @@ dotnet add package SimpleDiscordDotNet
 - **Builder pattern** and DI-friendly
 - **Global static event hub** for logs and domain events
 - **Source generator** for zero-reflection command/component discovery
-- **Native AOT compatible** - Full trimming and AOT support with 100% zero reflection
-- **Memory-optimized** - Span<T> and Memory<T> APIs for 30-50% less GC pressure
-- **Horizontal sharding** - 3 modes: single process, multi-shard, or distributed coordinator/worker
+- **Native AOT compatible** - Trimming and AOT support, verified by a native smoke test in CI
+- **Horizontal sharding** - One shard per process, or distributed coordinator/worker (experimental)
 - **Enhanced InteractionContext** - Direct Member and Guild access without cache lookups
-- **🆕 v1.10.9: File attachments on responses** - Auto-defer + multipart upload for files on slash commands, followups, and edits
-- **🆕 v1.10.9: Typed entities** - `DiscordWebhook`, `DiscordSticker`, `DiscordInvite` for strongly-typed API results
-- **HTTPS-secured sharding** - TLS 1.3+ for distributed coordinator communication
+- **File attachments on responses** - Auto-defer + multipart upload for files on slash commands, followups, and edits
+- **Typed entities** - `DiscordWebhook`, `DiscordSticker`, `DiscordInvite` for strongly-typed API results
 
 ### Rich Discord API v10 Support
 - **Messages:** send, edit, delete, bulk delete, pin/unpin
@@ -65,30 +63,24 @@ dotnet add package SimpleDiscordDotNet
 ### Getting Started
 - **[Getting Started](Getting-Started)** - Your first Discord bot
 - **[Installation](Installation)** - Setup and configuration
-- **[Dependency Injection](Dependency-Injection)** - Using with DI containers
+- **[Configuration](Configuration)** - Builder, options, and dependency injection
 
 ### Commands & Interactions
 - **[Commands](Commands)** - Slash command creation and handling
-- **[Command Permissions](Permissions)** **⭐ NEW v1.8.0** - Control who can use commands
+- **[Command Permissions](Permissions)** - Control who can use commands
 - **[Components](Components)** - Buttons, selects, modals, and forms
 
-### Messages & Communication
-- **[Messages & Embeds](Messages-and-Embeds)** - Sending rich messages
-- **[Reactions](Reactions)** - Adding and managing reactions
-
-### Server Management
-- **[Permissions & Roles](Permissions-and-Roles)** - Role and permission management
-- **[Channels & Categories](Channels-and-Categories)** - Channel organization
-- **[Threads](Threads)** - Thread creation and management
+### Messages & Server Management
+- **[Embeds](Embeds)** - Sending rich messages
+- **[Working with Entities](Entities)** - Channels, guilds, members, messages, and roles
 - **[Moderation](Moderation)** - Member moderation tools
 
 ### Data Access & Events
-- **[DiscordContext](DiscordContext)** - Ambient data access from anywhere
 - **[Events](Events)** - Handling Discord gateway events
 
 ### Advanced Topics
 - **[Sharding](Sharding)** - Horizontal scaling with distributed coordinator/worker architecture
-- **[Performance Optimizations](Performance-Optimizations)** - Memory and CPU optimization techniques
+- **[Performance](Performance-Optimizations)** - How the library stays fast, and tips for your bot
 - **[Rate Limit Monitoring](Rate-Limit-Monitoring)** - Advanced rate limiting with monitoring
 - **[API Reference](API-Reference)** - Quick method reference
 - **[FAQ](FAQ)** - Common questions and troubleshooting
@@ -103,6 +95,7 @@ using SimpleDiscordNet.Primitives;
 // Define your commands with options
 public sealed class MyCommands
 {
+    [Ephemeral]
     [SlashCommand("greet", "Greet someone")]
     public async Task GreetAsync(
         InteractionContext ctx,
@@ -115,7 +108,7 @@ public sealed class MyCommands
         string memberName = ctx.Member?.User.Username ?? "Unknown";
         string guildName = ctx.Guild?.Name ?? "DM";
 
-        await ctx.RespondAsync($"{style} Hello, {name}! Called by {memberName} in {guildName}", ephemeral: true);
+        await ctx.RespondAsync($"{style} Hello, {name}! Called by {memberName} in {guildName}");
     }
 }
 
@@ -137,10 +130,42 @@ SimpleDiscordDotNet is designed with these principles:
 
 1. **Simplicity First** - Extremely easy to use with minimal boilerplate
 2. **Zero Dependencies** - No external packages, only BCL
-3. **Performance** - Memory-optimized with Span<T>, Memory<T>, and zero-allocation APIs
+3. **Performance** - Keyed cache lookups, batched member loading, and allocation-aware gateway and REST paths
 4. **Modern C#** - Built with C# 14 and .NET 10 features including span-based APIs
-5. **AOT Ready** - Compatible with Native AOT compilation with 100% zero reflection
-6. **Well Documented** - Every public method has XML docs with examples
+5. **AOT Ready** - Compatible with Native AOT, with no runtime reflection
+6. **Well Documented** - Guides for each feature and a full [API Reference](API-Reference)
+
+## 🆕 What's New in v1.11.0
+
+A large release with new attribute-based features, plus reliability fixes for entity parsing, DMs, reconnects, rate limits, command parameters, context menus and sharding.
+
+**Before you upgrade:**
+
+- Re-sync your commands. `ulong` parameters are now string options, and context menu commands have changed.
+- POST requests are no longer retried on 5xx responses, because Discord may have already processed them.
+- In distributed sharding, upgrade all nodes together. Cluster traffic now requires a secret derived from your bot token.
+
+New in this release:
+
+- [Checks](Commands#checks): `[Cooldown]`, `[RequireRole]`, `[RequireBotPermissions]` and `[RequireOwner]`
+- [Enum parameters](Commands#enum-parameters), and [returning a reply](Commands#returning-a-reply) from a handler
+- [Data in component IDs](Commands#data-in-component-ids), such as `[ButtonHandler("vote:{pollId}:{choice}")]`
+- [`ctx.ConfirmAsync`, `ctx.ChooseAsync` and `ctx.PaginateAsync`](Commands#asking-questions-and-showing-pages)
+- [Event attributes](Events#event-attributes) such as `[OnMemberJoined]`, and [services in handlers](Configuration#services-in-handlers)
+- [`[OnCommandError]`](Commands#error-handling) and a [generated help command](Commands#help-command)
+- [Modals defined as classes](Components#modals) with `[Modal]`, field attributes and `[ModalHandler]`
+- [`[GuildOnly]`, `[AllowInDMs]` and `[UserInstallable]`](Commands#where-a-command-works) to choose where a command works
+- [`[Localized]`](Commands#translating-commands) to translate commands
+- [Layout messages](Components#layout-messages) with containers, sections and galleries
+- [Polls](Entities#polls), [threads and forum posts](Entities#threads), and message forwarding
+- Bulk bans, member search, message search and application emojis
+- `DiscordUser`, `DiscordMember`, `DiscordChannel`, `DiscordRole`, attachment, `double` and `float` command parameters
+- `ctx.TargetUser`, `ctx.TargetMember` and `ctx.TargetMessage` for context menu commands
+- An audit log `reason` on kicks, bans, unbans and timeouts
+- `member.KickAsync()` and `member.BanAsync()`
+- `bot.RateLimitMonitor`
+
+[Feature Examples](Feature-Examples) shows all of these with a simple example and a more realistic one. See the [full release notes](https://github.com/Simple-DotNet/SimpleDiscordDotNet#v1110) for everything else.
 
 ## 🆕 What's New in v1.10.9
 
@@ -203,6 +228,8 @@ See the [full changelog](https://github.com/Simple-DotNet/SimpleDiscordDotNet) f
 
 ### Bot Presence & Status
 ```csharp
+using SimpleDiscordNet.Gateway;
+
 await bot.SetGameAsync("Minecraft");           // "Playing Minecraft"
 await bot.SetWatchingAsync("YouTube");         // "Watching YouTube"
 await bot.SetListeningAsync("Spotify");        // "Listening to Spotify"
@@ -373,7 +400,7 @@ All collection methods now return `IEnumerable<T>` for better LINQ support:
 
 ```csharp
 var channels = await bot.GetGuildChannelsAsync(guildId);
-var textChannels = channels.Where(c => c.Type == ChannelType.GuildText);
+var textChannels = channels.Where(c => c.ChannelType == ChannelType.GuildText);
 ```
 
 ## 🤝 Contributing

@@ -4,11 +4,10 @@ SimpleDiscordNet provides advanced rate limiting with comprehensive monitoring a
 
 ## Features
 
-- ✅ **Bucket-based rate limiting** - Tracks Discord's rate limit buckets using `X-RateLimit-Bucket` headers
+- ✅ **Bucket-based rate limiting** - Tracks Discord's rate limit buckets per channel, guild or webhook using `X-RateLimit-Bucket` headers
 - ✅ **Global rate limiting** - Respects Discord's 50 req/sec global limit
 - ✅ **Pre-emptive waiting** - Avoids 429s by proactively waiting when limits are reached
-- ✅ **Automatic retries** - Retries up to 5 times with exponential backoff for server errors
-- ✅ **Zero message loss** - All requests are queued and retried, ensuring no messages are lost
+- ✅ **Automatic retries** - Retries 429s, and retries server errors on requests that are safe to repeat
 - ✅ **Real-time events** - Subscribe to rate limit events for monitoring and alerting
 - ✅ **Statistics API** - Query current rate limit state and historical statistics
 
@@ -342,19 +341,12 @@ public class RateLimitQueries
 4. **Dashboard Visibility** - Create dashboards to visualize rate limit health
 5. **Respect the Limits** - If you're hitting limits frequently, reduce request rate
 6. **Use Pre-emptive Waits** - The library will automatically wait to avoid 429s
-7. **Check Before Bursts** - Use `CanSafelyBurst()` before sending many requests
+7. **Check Before Bursts** - Check a bucket's `Remaining` count, as in `CanSafelyBurst` above, before sending many requests
 
-## Zero Message Loss Guarantee
+## Retries and Failures
 
-SimpleDiscordNet's rate limiter ensures **zero message loss**:
+- A 429 response is retried up to 5 times, after the wait Discord asks for.
+- A 5xx response is retried up to 5 times with exponential backoff, except on POST requests. Discord may have already processed a POST that returned a 5xx, so repeating it could send a message twice. A POST that fails this way surfaces as an error for you to handle.
+- A request fails without a retry on a client error (4xx other than 429) or when it's cancelled through its `CancellationToken`.
 
-- ✅ Requests are automatically retried up to 5 times on 429 responses
-- ✅ Exponential backoff for server errors (5xx)
-- ✅ Global queue prevents overwhelming Discord's global limit
-- ✅ Pre-emptive waiting prevents 429s before they occur
-- ✅ Bucket tracking respects Discord's rate limit boundaries
-
-All requests will eventually succeed unless:
-- The operation is cancelled via `CancellationToken`
-- Discord returns a client error (4xx other than 429)
-- Maximum retry count is exceeded (extremely rare)
+A request can still fail after all of this, so handle errors on anything you can't afford to lose.

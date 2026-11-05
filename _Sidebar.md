@@ -1,6 +1,6 @@
 ### SimpleDiscordDotNet Wiki
 
-**[🏠 Home](Home)** *(v1.10.9)*
+**[🏠 Home](Home)** *(v1.11.0)*
 
 ---
 
@@ -24,6 +24,7 @@
 ---
 
 ### Examples
+- [**Feature Examples**](Feature-Examples)
 - [Examples](Examples)
 
 ---
@@ -37,6 +38,6 @@
 
 ---
 
-**[GitHub Repository](https://github.com/SimpleDiscordNet/SimpleDiscordNet)**
+**[GitHub Repository](https://github.com/Simple-DotNet/SimpleDiscordDotNet)**
 **[NuGet Package](https://www.nuget.org/packages/SimpleDiscordDotNet/)**
 **[Discord Community](https://discord.gg/2KrUPCgh)**

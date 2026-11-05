@@ -4,27 +4,31 @@ SimpleDiscordNet provides a powerful command system with automatic registration 
 
 ## Quick Start
 
-Create a command class:
+Create a command by adding `[SlashCommand]` to a method:
 
 ```csharp
 using SimpleDiscordNet.Commands;
 
-[SlashCommand("hello", "Says hello")]
-public class HelloCommand
+public class GreetingCommands
 {
-    public async Task ExecuteAsync(InteractionContext context)
+    [SlashCommand("hello", "Says hello")]
+    public async Task HelloAsync(InteractionContext context)
     {
         await context.RespondAsync("Hello, World!");
     }
 }
 ```
 
-Register commands:
+The source generator finds these methods at compile time, so there's nothing to register. Once the bot has started, send your commands to Discord:
 
 ```csharp
-var commandService = new CommandService(bot);
-commandService.RegisterCommands(Assembly.GetExecutingAssembly());
-await commandService.SyncCommandsAsync();
+await bot.StartAsync();
+
+// One guild, updates instantly. Best while developing.
+await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID" });
+
+// Or every guild, which can take up to an hour.
+await bot.SyncGlobalCommandsAsync();
 ```
 
 ## Command Attributes
@@ -34,12 +38,12 @@ await commandService.SyncCommandsAsync();
 Define a slash command:
 
 ```csharp
-[SlashCommand("ping", "Check bot latency")]
-public class PingCommand
+public class PingCommands
 {
-    public async Task ExecuteAsync(InteractionContext context)
+    [SlashCommand("ping", "Check that the bot is alive")]
+    public async Task PingAsync(InteractionContext context)
     {
-        await context.RespondAsync($"Pong! Latency: {context.Bot.Latency}ms");
+        await context.RespondAsync("Pong!");
     }
 }
 ```
@@ -53,14 +57,14 @@ Create command groups:
 public class AdminCommands
 {
     [SlashCommand("ban", "Ban a user")]
-    public async Task BanAsync(InteractionContext context, User user, string reason)
+    public async Task BanAsync(InteractionContext context, DiscordUser user, string reason)
     {
         // Ban logic
         await context.RespondAsync($"Banned {user.Username}");
     }
 
     [SlashCommand("kick", "Kick a user")]
-    public async Task KickAsync(InteractionContext context, User user)
+    public async Task KickAsync(InteractionContext context, DiscordUser user)
     {
         // Kick logic
         await context.RespondAsync($"Kicked {user.Username}");
@@ -78,13 +82,13 @@ Create subcommand groups (three-level commands):
 public class UserConfigCommands
 {
     [SlashCommand("set", "Set a user setting")]
-    public async Task SetAsync(InteractionContext ctx, User user, string key, string value)
+    public async Task SetAsync(InteractionContext ctx, DiscordUser user, string key, string value)
     {
         await ctx.RespondAsync($"Set {key} for {user.Username} to {value}");
     }
 
     [SlashCommand("get", "Get a user setting")]
-    public async Task GetAsync(InteractionContext ctx, User user, string key)
+    public async Task GetAsync(InteractionContext ctx, DiscordUser user, string key)
     {
         await ctx.RespondAsync($"Getting {key} for {user.Username}");
     }
@@ -166,11 +170,32 @@ public async Task BanAsync(InteractionContext ctx, ulong userId, string reason)
 - `int`, `long`, `ulong` - Integer numbers (ulong support added in v1.4.3)
 - `double`, `float` - Decimal numbers
 - `bool` - True/false
-- `User` - Discord user (resolved from cache)
-- `Channel` - Discord channel (resolved from cache)
-- `Role` - Discord role (resolved from cache)
+- `DiscordUser`, `DiscordMember`, `DiscordChannel`, `DiscordRole` - Discord entities
+- `Attachment` - An uploaded file
+- Any enum - A list of choices, one per value
 
-**Note:** When using `ulong` for Discord IDs (user IDs, role IDs, etc.), the source generator automatically maps them to Discord's integer type.
+A parameter is optional if it's nullable or has a default value. An omitted option uses that default.
+
+**Note:** `ulong` parameters are sent as text options, because Discord's integer options can't hold a snowflake ID.
+
+### Enum Parameters
+
+An enum becomes a list of choices automatically, with names like `DarkBlue` shown as "Dark Blue".
+
+```csharp
+public enum Paint
+{
+    Red,
+    DarkBlue,
+    Green
+}
+
+[SlashCommand("paint", "Pick a color")]
+public async Task PaintAsync(InteractionContext ctx, Paint color, Paint finish = Paint.Green)
+{
+    await ctx.RespondAsync($"{color} with a {finish} finish");
+}
+```
 
 ### Parameter Constraints
 
@@ -209,7 +234,7 @@ public async Task SetAgeAsync(
 public async Task AnnounceAsync(
     InteractionContext ctx,
     [CommandOption("channel", "Text channel for announcement", ChannelTypes = "0")]
-    Channel channel,
+    DiscordChannel channel,
     [CommandOption("message", "Announcement message")]
     string message)
 {
@@ -289,11 +314,7 @@ public IEnumerable<CommandChoice> SearchAutocomplete(InteractionContext ctx)
     string partial = ctx.GetOption("query") ?? "";
     var results = Database.Search(partial, maxResults: 25);
 
-    return results.Select(r => new CommandChoice
-    {
-        name = r.DisplayName,
-        value = r.Value
-    });
+    return results.Select(r => CommandChoice.Create(r.DisplayName, r.Value));
 }
 ```
 
@@ -306,11 +327,7 @@ public async Task<IEnumerable<CommandChoice>> SearchAutocompleteAsync(Interactio
     string partial = ctx.GetOption("query") ?? "";
     var results = await database.SearchAsync(partial, 25);
 
-    return results.Select(r => new CommandChoice
-    {
-        name = r.DisplayName,
-        value = r.Id.ToString()
-    });
+    return results.Select(r => CommandChoice.Create(r.DisplayName, r.Id.ToString()));
 }
 ```
 
@@ -320,17 +337,17 @@ Context menu commands appear when users right-click a user or message, with no s
 
 ### User Context Menu
 
-Runs your handler when a user right-clicks another user. Receives `InteractionContext` with the target user's data:
+Runs your handler when a user right-clicks another user. `ctx.TargetUser` and `ctx.TargetMember` are the person who was clicked on. `ctx.User` and `ctx.Member` are the person who ran the command, so be careful not to mix them up.
 
 ```csharp
+[Ephemeral]
 [UserContextMenu("User Info")]
 public async Task UserInfoAsync(InteractionContext ctx)
 {
-    // ctx.Member contains the target user's member data
-    var target = ctx.Member;
+    DiscordMember? target = ctx.TargetMember;
     if (target is null)
     {
-        await ctx.RespondAsync("Could not find that user.", ephemeral: true);
+        await ctx.RespondAsync("That user isn't in this server.");
         return;
     }
 
@@ -339,20 +356,23 @@ public async Task UserInfoAsync(InteractionContext ctx)
         .WithDescription($"**Nick:** {target.Nick ?? "None"}\n**Joined:** {target.Joined_At}")
         .WithColor(DiscordColor.Blurple);
 
-    await ctx.RespondAsync(embed: embed, ephemeral: true);
+    await ctx.RespondAsync(embed: embed);
 }
 ```
 
 ### Message Context Menu
 
-Runs your handler when a user right-clicks a message:
+Runs your handler when a user right-clicks a message. `ctx.TargetMessage` is the message that was clicked on:
 
 ```csharp
+[Ephemeral]
 [MessageContextMenu("Report Message")]
 public async Task ReportAsync(InteractionContext ctx)
 {
-    // Access the message through ctx.Event
-    await ctx.RespondAsync("Thank you for reporting this message. A moderator will review it.", ephemeral: true);
+    DiscordMessage? message = ctx.TargetMessage;
+    Console.WriteLine($"Reported: {message?.Content}");
+
+    await ctx.RespondAsync("Thank you for reporting this message. A moderator will review it.");
 }
 ```
 
@@ -366,7 +386,8 @@ Context menus support `[Ephemeral]`, `[NoDefer]`, and `[RequirePermissions]` lik
 [Ephemeral]
 public async Task DeleteMsgAsync(InteractionContext ctx)
 {
-    await ctx.RespondAsync("Message deleted.", ephemeral: true);
+    await ctx.TargetMessage!.DeleteAsync();
+    await ctx.RespondAsync("Message deleted.");
 }
 ```
 
@@ -395,13 +416,11 @@ public async Task PingAsync(InteractionContext ctx)
 [NoDefer]  // Required for modals - cannot defer before opening modal
 public async Task OpenFormAsync(InteractionContext ctx)
 {
-    await ctx.OpenModalAsync(
-        "feedback_modal",
-        "Feedback Form",
-        new ActionRow(new TextInput("feedback", "Your feedback", style: 2))
-    );
+    await ctx.OpenModalAsync<FeedbackForm>();
 }
 ```
+
+See [Modals](Components#modals) for how to define `FeedbackForm`.
 
 ### Manual Deferring
 
@@ -474,6 +493,8 @@ public async Task SecretAsync(InteractionContext ctx)
 - **RespondAsync propagation** — When already deferred (auto or manual), `RespondAsync` followups also default to ephemeral when the defer was ephemeral.
 - Use `ephemeral: false` to override the attribute for a specific message.
 
+**The first reply takes its visibility from the defer.** Discord treats the first message after a defer as an edit of the "thinking..." placeholder, so the `ephemeral` argument is ignored for that message. To keep a command's first reply private, use `[Ephemeral]`. Later followups can each set their own visibility.
+
 ### Overriding Ephemeral
 
 Pass `ephemeral: false` to any response method to override the `[Ephemeral]` attribute for that call:
@@ -486,6 +507,7 @@ public async Task ToggleAsync(InteractionContext ctx)
     // Override attribute — this message is public
     await ctx.FollowupAsync("This is public!", ephemeral: false);
 }
+```
 
 ### When to Use
 
@@ -541,14 +563,32 @@ public async Task WhoAmIAsync(InteractionContext ctx)
 
 ## Response Methods
 
+### Returning a Reply
+
+A handler can return its reply. Return a `string`, `EmbedBuilder` or `MessageBuilder`, or a `Task` or `ValueTask` of one. Returning `null` sends nothing.
+
+```csharp
+[SlashCommand("ping", "Check that the bot is alive")]
+public string Ping() => "Pong!";
+
+[SlashCommand("stats", "Show server stats")]
+public async Task<EmbedBuilder> StatsAsync(InteractionContext ctx)
+{
+    int count = await CountMembersAsync(ctx.GuildId!);
+    return new EmbedBuilder().WithTitle("Stats").AddField("Members", count.ToString());
+}
+```
+
+This works for slash commands, context menu commands, and button, select and modal handlers. It's a shortcut for `ctx.RespondAsync`, so `[Ephemeral]` still applies.
+
 ### Basic Responses
 
 ```csharp
 // Simple text response
 await context.RespondAsync("Hello!");
 
-// Ephemeral response (only user can see)
-await context.RespondAsync("Secret message", ephemeral: true);
+// A later followup that only the user can see
+await context.FollowupAsync("Secret message", ephemeral: true);
 
 // Response with embed
 await context.RespondAsync(embed: myEmbed);
@@ -648,6 +688,63 @@ public async Task HandleToggleAsync(InteractionContext ctx)
 }
 ```
 
+## Asking Questions and Showing Pages
+
+### Confirmations
+
+`ConfirmAsync` shows Yes and No buttons and waits for the answer, all inside your command. It returns `false` if the user says no or doesn't answer in time.
+
+```csharp
+[SlashCommand("purge", "Delete recent messages")]
+public async Task PurgeAsync(InteractionContext ctx)
+{
+    if (!await ctx.ConfirmAsync("Delete the last 50 messages?"))
+    {
+        await ctx.RespondAsync("Cancelled.");
+        return;
+    }
+
+    await ctx.Channel!.BulkDeleteMessagesAsync(50);
+    await ctx.RespondAsync("Done.");
+}
+```
+
+### Choices
+
+`ChooseAsync` shows a button per option and returns the one picked, or `null` if time runs out.
+
+```csharp
+string? size = await ctx.ChooseAsync("Which size?", ["Small", "Medium", "Large"]);
+```
+
+### Pages
+
+`PaginateAsync` shows pages of text or embeds with next and previous buttons.
+
+```csharp
+[SlashCommand("rules", "Read the rules")]
+public async Task RulesAsync(InteractionContext ctx)
+{
+    await ctx.PaginateAsync(["Rule 1: Be kind", "Rule 2: Stay on topic", "Rule 3: Have fun"]);
+}
+```
+
+Good to know:
+
+- Only the person who ran the command can use these buttons. Anyone else gets a private message saying so.
+- Questions wait 1 minute by default, and pages stay active for 3 minutes after the last click. Pass `timeout` to change this.
+- `PaginateAsync` returns once its buttons time out, so call it last in your handler.
+
+## Help Command
+
+Add this line to any file to get a `/help` command listing your slash commands. Only the person who runs it sees the list.
+
+```csharp
+[assembly: GenerateHelp(Title = "My Bot Commands")]
+```
+
+You can also set `Name` and `Description`. If you already have a command with that name, yours is kept.
+
 ## Source Generation
 
 SimpleDiscordNet uses source generators to create optimal command registration code:
@@ -671,45 +768,133 @@ The generator runs at compile time, ensuring:
 
 ```csharp
 // Sync to all guilds (can take up to 1 hour)
-await commandService.SyncCommandsAsync();
+await bot.SyncGlobalCommandsAsync();
 ```
 
 ### Guild Commands
 
 ```csharp
-// Sync to specific guild (instant)
-await commandService.SyncCommandsAsync(guildId: 123456789);
+// Sync to specific guilds (instant)
+await bot.SyncSlashCommandsAsync(new[] { "123456789" });
 ```
 
 **Recommendation:** Use guild commands during development for instant updates.
+
+### Where a Command Works
+
+Add one of these to a command, or to a command group class, to choose where it can be used. They apply to global commands.
+
+| Attribute | Works in |
+|-----------|----------|
+| `[GuildOnly]` | Servers only |
+| `[AllowInDMs]` | Servers and DMs with the bot |
+| `[UserInstallable]` | Anywhere, once someone installs your app to their account |
+
+```csharp
+[GuildOnly]
+[SlashCommand("setup", "Configure this server")]
+public async Task SetupAsync(InteractionContext ctx) => await ctx.RespondAsync("Done.");
+
+[UserInstallable]
+[SlashCommand("roll", "Roll a die")]
+public async Task RollAsync(InteractionContext ctx) => await ctx.RespondAsync($"You rolled {Random.Shared.Next(1, 7)}");
+```
+
+For `[UserInstallable]`, also turn on **User Install** in the Developer Portal under **Installation**. Without these attributes, Discord's defaults apply.
+
+## Checks
+
+Add these to a command, a button, select or modal handler, or a whole class. They run before your handler. If one fails, your handler doesn't run and the user gets a private message saying why.
+
+| Attribute | Passes when |
+|-----------|-------------|
+| `[Cooldown(30)]` | The user hasn't run this in the last 30 seconds |
+| `[RequireRole("Moderator", "Admin")]` | The user has at least one of these roles, by name or ID |
+| `[RequireBotPermissions(PermissionFlags.BanMembers)]` | The bot has these permissions in this channel |
+| `[RequireOwner]` | The user owns the bot. For a team, that's its owner, admins and developers |
+
+```csharp
+[Cooldown(30)]
+[RequireRole("Moderator")]
+[RequireBotPermissions(PermissionFlags.BanMembers)]
+[SlashCommand("ban", "Ban a member")]
+public async Task BanAsync(InteractionContext ctx, DiscordMember member)
+{
+    await member.BanAsync();
+    await ctx.RespondAsync($"Banned {member.User.Username}.");
+}
+```
+
+A cooldown can be shared with `Scope`, which takes `User`, `Channel`, `Guild` or `Global`. Each check also takes a `Message` to replace the default text:
+
+```csharp
+[Cooldown(60, Scope = CooldownScope.Guild, Message = "This server used that recently.")]
+[SlashCommand("announce", "Post an announcement")]
+public string Announce() => "Done";
+```
+
+Cooldowns are kept in memory, so they reset when the bot restarts and aren't shared between processes. A user who fails another check doesn't use up their cooldown.
+
+`[RequirePermissions]` is different: it asks Discord to hide a command from people without a permission. Checks run in your bot, so use both if you need to.
+
+## Translating Commands
+
+Add `[Localized]` once per language to translate a command's name and description. It also works on parameters, command group classes and context menu commands.
+
+```csharp
+[Localized("de", "hallo", "Sag hallo")]
+[Localized("fr", "bonjour", "Dire bonjour")]
+[SlashCommand("hello", "Say hello")]
+public async Task HelloAsync(
+    InteractionContext ctx,
+    [Localized("de", "name", "Wen begrüßen?")] string name)
+{
+    await ctx.RespondAsync($"Hello, {name}!");
+}
+```
+
+Use a [Discord locale code](https://docs.discord.com/developers/reference#locales) such as `de`, `fr` or `es-ES`.
 
 ## Command Permissions
 
 Check permissions in your command:
 
 ```csharp
+[Ephemeral]
 [SlashCommand("ban", "Ban a user")]
-public class BanCommand
+public async Task BanAsync(InteractionContext context, DiscordMember target)
 {
-    public async Task ExecuteAsync(InteractionContext context, User user)
+    if (context.Member?.HasPermission(PermissionFlags.BanMembers) != true)
     {
-        if (!context.Member.Permissions.HasFlag(PermissionFlags.BanMembers))
-        {
-            await context.RespondAsync("You don't have permission!", ephemeral: true);
-            return;
-        }
-
-        // Ban logic
+        await context.RespondAsync("You don't have permission!");
+        return;
     }
+
+    await target.BanAsync();
+    await context.RespondAsync($"Banned {target.DisplayName}.");
 }
 ```
 
 ## Error Handling
 
-Handle errors gracefully:
+An exception in a handler is logged, and the user gets a generic error message automatically.
+
+To handle every failure in one place, add `[OnCommandError]` to a method. It covers commands, buttons, selects and modals. Use it once per app.
 
 ```csharp
-public async Task ExecuteAsync(InteractionContext context)
+[OnCommandError]
+public async Task OnErrorAsync(InteractionContext ctx, Exception ex)
+{
+    await ctx.RespondAsync("Sorry, something went wrong. We've been told about it.");
+}
+```
+
+Catch exceptions yourself if you want to show something more specific:
+
+```csharp
+[Ephemeral]
+[SlashCommand("lookup", "Look something up")]
+public async Task LookupAsync(InteractionContext context)
 {
     try
     {
@@ -717,7 +902,7 @@ public async Task ExecuteAsync(InteractionContext context)
     }
     catch (Exception ex)
     {
-        await context.RespondAsync($"Error: {ex.Message}", ephemeral: true);
+        await context.RespondAsync($"Error: {ex.Message}");
     }
 }
 ```
@@ -805,6 +990,24 @@ public async Task HandleChannelSelectionAsync(InteractionContext ctx)
 - `[ChannelSelectHandler]` - Channel select menus
 - `[MentionableSelectHandler]` - Mentionable select menus
 
+### Data in Component IDs
+
+Put named parts in `{braces}` to carry data in a component's ID. Each part binds to the parameter with the same name, which can be a `string`, `int`, `long`, `ulong`, `bool` or enum.
+
+```csharp
+// Send the button
+var button = new Button("Vote yes", $"vote:{pollId}:yes");
+
+// Handle the click, for any poll and any choice
+[ButtonHandler("vote:{pollId}:{choice}")]
+public async Task VoteAsync(InteractionContext ctx, ulong pollId, string choice)
+{
+    await ctx.RespondAsync($"You voted {choice} on poll {pollId}", ephemeral: true);
+}
+```
+
+If several patterns fit an ID, the one with the most fixed text wins. An exact ID beats any pattern. Discord limits a component's ID to 100 characters.
+
 ### Prefix Matching
 
 Match any custom_id that starts with a prefix:
@@ -814,7 +1017,6 @@ Match any custom_id that starts with a prefix:
 public async Task HandlePaginationAsync(InteractionContext ctx)
 {
     string? customId = ctx.CustomId; // e.g., "page_1", "page_2", "page_3"
-    // Parse page number from custom_id
     await ctx.UpdateMessageAsync($"Showing page {customId}");
 }
 ```
@@ -1022,37 +1224,36 @@ public async Task HandleToggleAsync(InteractionContext ctx)
 
 ### Modals
 
-Open a modal dialog:
+Define a form as a class, then open it and handle it. See [Modals](Components#modals).
 
 ```csharp
-[ButtonHandler("open_form")]
-public async Task OpenFormAsync(InteractionContext ctx)
+[Modal("Feedback")]
+public sealed class FeedbackForm
 {
-    await ctx.OpenModalAsync(
-        "feedback_modal",
-        "Feedback Form",
-        new ActionRow(new TextInput("feedback", "Your feedback", style: 2))
-    );
+    [ModalText("Your feedback", Paragraph = true)]
+    public string Feedback { get; set; } = "";
 }
 
-[ComponentHandler("feedback_modal")]
-public async Task HandleFeedbackAsync(InteractionContext ctx)
+public sealed class FeedbackCommands
 {
-    string? feedback = ctx.GetModalValue("feedback");
-    await ctx.RespondAsync($"Thanks for your feedback: {feedback}");
+    [NoDefer]
+    [ButtonHandler("open_form")]
+    public async Task OpenFormAsync(InteractionContext ctx)
+    {
+        await ctx.OpenModalAsync<FeedbackForm>();
+    }
+
+    [ModalHandler]
+    public async Task HandleFeedbackAsync(InteractionContext ctx, FeedbackForm form)
+    {
+        await ctx.RespondAsync($"Thanks for your feedback: {form.Feedback}");
+    }
 }
 ```
 
 ### Registering Component Handlers
 
-Register handlers the same way as slash commands:
-
-```csharp
-var componentService = new ComponentService(bot);
-componentService.RegisterHandlers(Assembly.GetExecutingAssembly());
-```
-
-Component handlers work automatically once registered - no additional configuration needed!
+Like slash commands, component handlers are found by the source generator, so there's nothing to register.
 
 ## Best Practices
 
@@ -1068,6 +1269,6 @@ Component handlers work automatically once registered - no additional configurat
 
 ## Next Steps
 
-- [Events](Events.md) - Handle Discord events
-- [Embeds](Embeds.md) - Create rich embed messages
-- [API Reference](API-Reference.md) - Full API documentation
+- [Events](Events) - Handle Discord events
+- [Embeds](Embeds) - Create rich embed messages
+- [API Reference](API-Reference) - Full API documentation

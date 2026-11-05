@@ -104,9 +104,12 @@ var bot = DiscordBot.NewBuilder()
 
 await bot.StartAsync();
 
-// Only users with "Moderator" role can use ban command in this guild
+// Only users with the moderator role can use the ban command in this guild.
+// ctx.Member.Roles holds role IDs.
+ulong moderatorRoleId = 987654321;
+
 bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-    ctx.Member?.Roles.Any(r => r.Name == "Moderator") ?? false);
+    ctx.Member?.HasRole(moderatorRoleId) ?? false);
 ```
 
 ### Advanced Examples
@@ -114,18 +117,12 @@ bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
 #### Multiple Roles (OR Logic)
 
 ```csharp
-// Users with Admin OR Senior Moderator can use the command
+// Users with the admin OR senior moderator role can use the command
+ulong adminRoleId = 111111111;
+ulong seniorModRoleId = 222222222;
+
 bot.Permissions.RegisterGuildRule("123456789", "kick", ctx =>
-    ctx.Member?.Roles.Any(r => r.Name == "Admin" || r.Name == "Senior Moderator") ?? false);
-```
-
-#### Role ID Check (Recommended)
-
-Role IDs are more reliable than names:
-
-```csharp
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-    ctx.Member?.Roles.Any(r => r.Id == "987654321") ?? false);
+    ctx.Member is { } member && (member.HasRole(adminRoleId) || member.HasRole(seniorModRoleId)));
 ```
 
 #### User Allowlist
@@ -133,10 +130,10 @@ bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
 Restrict to specific users:
 
 ```csharp
-var allowedUsers = new[] { "111111111", "222222222", "333333333" };
+var allowedUsers = new HashSet<ulong> { 111111111, 222222222, 333333333 };
 
 bot.Permissions.RegisterGuildRule("123456789", "admin", ctx =>
-    allowedUsers.Contains(ctx.User.Id));
+    allowedUsers.Contains(ctx.UserId));
 ```
 
 #### Complex Logic
@@ -147,8 +144,8 @@ Combine multiple conditions:
 bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
 {
     // Must have moderator role AND account older than 30 days
-    bool hasModerator = ctx.Member?.Roles.Any(r => r.Name == "Moderator") ?? false;
-    bool accountOldEnough = (DateTimeOffset.UtcNow - ctx.User.CreatedAt).TotalDays >= 30;
+    bool hasModerator = ctx.Member?.HasRole(moderatorRoleId) ?? false;
+    bool accountOldEnough = (DateTimeOffset.UtcNow - ctx.User!.CreatedAt).TotalDays >= 30;
     return hasModerator && accountOldEnough;
 });
 ```
@@ -180,7 +177,7 @@ foreach (var config in guildConfigs)
         var allowedRoleIds = cmd.AllowedRoleIds.ToHashSet();
 
         bot.Permissions.RegisterGuildRule(config.GuildId, cmd.CommandName, ctx =>
-            ctx.Member?.Roles.Any(r => allowedRoleIds.Contains(r.Id)) ?? false);
+            ctx.Member?.Roles.Any(allowedRoleIds.Contains) ?? false);
     }
 }
 ```
@@ -197,8 +194,8 @@ public class GuildConfig
 public class RestrictedCommand
 {
     public required string CommandName { get; set; }
-    public List<string> AllowedRoleIds { get; set; } = new();
-    public List<string> AllowedUserIds { get; set; } = new();
+    public List<ulong> AllowedRoleIds { get; set; } = new();
+    public List<ulong> AllowedUserIds { get; set; } = new();
 }
 ```
 
@@ -222,6 +219,7 @@ Runtime permissions can be changed without restarting the bot:
 
 ```csharp
 // Add a command to manage permissions via slash commands
+[Ephemeral]
 [RequirePermissions(PermissionFlags.Administrator)]
 [SlashCommand("setpermission", "Configure command permissions")]
 public async Task SetPermissionAsync(
@@ -232,9 +230,9 @@ public async Task SetPermissionAsync(
     // Update permission rule
     bot.Permissions.ClearGuildRule(ctx.GuildId!, command);
     bot.Permissions.RegisterGuildRule(ctx.GuildId!, command, context =>
-        context.Member?.Roles.Any(r => r.Id == role.Id) ?? false);
+        context.Member?.HasRole(role.Id) ?? false);
 
-    await ctx.RespondAsync($"✅ Command `{command}` now requires role {role.Name}", ephemeral: true);
+    await ctx.RespondAsync($"✅ Command `{command}` now requires role {role.Name}");
 }
 ```
 
@@ -253,7 +251,7 @@ public async Task PurgeCommand(InteractionContext ctx, int count)
 
 // Layer 2: Further restrict to specific role in this guild
 bot.Permissions.RegisterGuildRule("123456789", "purge", ctx =>
-    ctx.Member?.Roles.Any(r => r.Name == "Senior Moderator") ?? false);
+    ctx.Member?.HasRole(seniorModRoleId) ?? false);
 ```
 
 **Execution flow:**
@@ -342,29 +340,21 @@ For guild-specific customization:
 bot.Permissions.RegisterGuildRule(guildId, "command", ctx => /* custom logic */);
 ```
 
-### 3. Prefer Role IDs Over Names
+### 3. Check Roles by ID
 
-Role names can change:
+Role names can change, so members store role IDs:
 ```csharp
-// Good ✅
-ctx.Member?.Roles.Any(r => r.Id == "123456789")
-
-// Avoid ⚠️
-ctx.Member?.Roles.Any(r => r.Name == "Moderator")
+ctx.Member?.HasRole(123456789)
 ```
 
 ### 4. Cache Database Lookups
 
 Don't query database in permission checks:
 ```csharp
-// Bad ❌ - queries DB for every command use
+// Rules are synchronous, so load once and cache in memory
+HashSet<ulong> allowedUsers = await database.GetAllowedUsersAsync(guildId);
 bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-    await database.HasPermissionAsync(ctx.User.Id));  // Can't use async!
-
-// Good ✅ - load once, cache in memory
-var allowedUsers = await database.GetAllowedUsersAsync(guildId);
-bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-    allowedUsers.Contains(ctx.User.Id));
+    allowedUsers.Contains(ctx.UserId));
 ```
 
 ### 5. Handle Null Safely
@@ -372,16 +362,16 @@ bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
 Always handle null cases:
 ```csharp
 bot.Permissions.RegisterGuildRule(guildId, "command", ctx =>
-    ctx.Member?.Roles.Any(r => r.Id == roleId) ?? false);  // ✅ Returns false if null
+    ctx.Member?.HasRole(roleId) ?? false);  // ✅ Returns false if null
 ```
 
 ### 6. Use HashSet for Large Lists
 
 For better performance with many IDs:
 ```csharp
-var allowedRoles = new HashSet<string> { "111", "222", "333" };
+var allowedRoles = new HashSet<ulong> { 111, 222, 333 };
 bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-    ctx.Member?.Roles.Any(r => allowedRoles.Contains(r.Id)) ?? false);
+    ctx.Member?.Roles.Any(allowedRoles.Contains) ?? false);
 ```
 
 ## Error Handling
@@ -499,16 +489,16 @@ public class Program
 
         // Load guild-specific configurations
         var guildId = "123456789";
-        var seniorModRoleId = "987654321";
-        var modRoleId = "567890123";
+        ulong seniorModRoleId = 987654321;
+        ulong modRoleId = 567890123;
 
         // Further restrict purge to senior mods only
         bot.Permissions.RegisterGuildRule(guildId, "purge", ctx =>
-            ctx.Member?.Roles.Any(r => r.Id == seniorModRoleId) ?? false);
+            ctx.Member?.HasRole(seniorModRoleId) ?? false);
 
         // Allow regular mods to use ban
         bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-            ctx.Member?.Roles.Any(r => r.Id == modRoleId || r.Id == seniorModRoleId) ?? false);
+            ctx.Member is { } member && (member.HasRole(modRoleId) || member.HasRole(seniorModRoleId)));
 
         await Task.Delay(Timeout.Infinite);
     }

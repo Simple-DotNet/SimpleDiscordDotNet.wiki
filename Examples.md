@@ -11,8 +11,8 @@ This page provides practical examples using SimpleDiscordDotNet's easy-to-use AP
 - [Using Context Helpers](#using-context-helpers)
 - [Permission Checks](#permission-checks)
 - [Formatting Text](#formatting-text)
-- [🆕 Bot Status & Presence](#bot-status--presence)
-- [🆕 Moderating Members](#moderating-members)
+- [🆕 Bot Status & Presence](#-bot-status--presence)
+- [🆕 Moderating Members](#-moderating-members)
 
 ---
 
@@ -65,7 +65,7 @@ await bot.SendEmbedAsync(channelId, embed);
 var btn1 = ButtonBuilder.Primary("Accept", "accept_btn");
 var btn2 = ButtonBuilder.Danger("Decline", "decline_btn");
 
-await bot.SendMessageWithButtonsAsync(channelId, "Do you accept?", btn1, btn2);
+await bot.SendMessageWithButtonsAsync(channelId, "Do you accept?", default, btn1, btn2);
 ```
 
 ### Direct Message to User
@@ -109,8 +109,8 @@ await bot.SendEmbedAsync(channelId, announcement);
 ```csharp
 var user = await bot.GetMemberAsync(guildId, userId);
 var profile = EmbedPresets.UserProfile(user.User.Username, user.User.GetAvatarUrl());
-profile.WithField("Joined", user.Joined_At ?? "Unknown", inline: true);
-profile.WithField("Roles", user.Roles?.Length.ToString() ?? "0", inline: true);
+profile.AddField("Joined", user.Joined_At ?? "Unknown", inline: true);
+profile.AddField("Roles", user.Roles.Length.ToString(), inline: true);
 
 await bot.SendEmbedAsync(channelId, profile);
 ```
@@ -149,14 +149,14 @@ var danger = ButtonBuilder.Danger("Danger", "danger_id");
 // Link (Opens URL)
 var link = ButtonBuilder.Link("Visit Website", "https://example.com");
 
-await bot.SendMessageWithButtonsAsync(channelId, "Pick a style:",
+await bot.SendMessageWithButtonsAsync(channelId, "Pick a style:", default,
     primary, secondary, success, danger, link);
 ```
 
 ### Disabled Button
 ```csharp
 var disabled = ButtonBuilder.Secondary("Disabled", "disabled_id", disabled: true);
-await bot.SendMessageWithButtonsAsync(channelId, "This button is disabled:", disabled);
+await bot.SendMessageWithButtonsAsync(channelId, "This button is disabled:", default, disabled);
 ```
 
 ---
@@ -294,10 +294,10 @@ public async Task RepeatAsync(InteractionContext ctx)
 
 ### Handling Button Clicks
 ```csharp
-[Component("accept_btn")]
+[ComponentHandler("accept_btn")]
 public async Task OnAcceptAsync(InteractionContext ctx)
 {
-    string userId = ctx.UserId;
+    ulong userId = ctx.UserId;
     string username = ctx.Username;
 
     await ctx.ReplyAsync($"Thanks for accepting, {username}!");
@@ -306,7 +306,7 @@ public async Task OnAcceptAsync(InteractionContext ctx)
 
 ### Getting Select Menu Values
 ```csharp
-[Component("role_select")]
+[ComponentHandler("role_select")]
 public async Task OnRoleSelectAsync(InteractionContext ctx)
 {
     string? selectedRole = ctx.GetSelectedValue();
@@ -320,7 +320,7 @@ public async Task OnRoleSelectAsync(InteractionContext ctx)
 
 ### Getting Modal Input
 ```csharp
-[Component("feedback_modal")]
+[ComponentHandler("feedback_modal")]
 public async Task OnFeedbackAsync(InteractionContext ctx)
 {
     string? feedback = ctx.GetModalValue("feedback_input");
@@ -485,6 +485,8 @@ await bot.SetListeningAsync("your commands");      // "Listening to your command
 
 ### Change Bot Status (Online/DND/Idle/Invisible)
 ```csharp
+using SimpleDiscordNet.Gateway;
+
 await bot.SetStatusAsync(PresenceStatus.DoNotDisturb);     // Red status
 await bot.SetStatusAsync(PresenceStatus.Idle);             // Yellow status
 ```
@@ -532,6 +534,7 @@ Here's a complete bot that welcomes new members with a beautiful embed and butto
 ```csharp
 using SimpleDiscordNet;
 using SimpleDiscordNet.Commands;
+using SimpleDiscordNet.Events;
 using SimpleDiscordNet.Extensions;
 using SimpleDiscordNet.Primitives;
 
@@ -542,7 +545,7 @@ var bot = QuickStart.CreateFullBot(
 );
 
 // Subscribe to member join event
-DiscordEvents.GuildMemberAdd += async (sender, e) =>
+DiscordEvents.MemberJoined += async (sender, e) =>
 {
     var welcomeChannel = "YOUR_WELCOME_CHANNEL_ID";
 
@@ -550,15 +553,15 @@ DiscordEvents.GuildMemberAdd += async (sender, e) =>
         .WithTitle($"Welcome to the server, {e.Member.User.DisplayName}!")
         .WithDescription("We're glad to have you here!")
         .WithColor(DiscordColor.DiscordGreen)
-        .WithField("Member Count", "1,234", inline: true)
-        .WithField("Account Created", DiscordFormatting.Timestamp(DateTimeOffset.UtcNow, TimestampStyle.Relative), inline: true);
+        .AddField("Member Count", e.Guild.Member_Count?.ToString() ?? "Unknown", inline: true)
+        .AddField("Account Created", DiscordFormatting.Timestamp(e.Member.User.CreatedAt, TimestampStyle.Relative), inline: true);
 
     var rulesBtn = ButtonBuilder.Primary("Read Rules", "rules_btn");
     var rolesBtn = ButtonBuilder.Secondary("Get Roles", "roles_btn");
 
     await bot.SendMessageWithButtonsAsync(welcomeChannel,
-        DiscordFormatting.MentionUser(e.Member.User.Id),
-        rulesBtn, rolesBtn);
+        DiscordFormatting.MentionUser(e.Member.User.Id.ToString()),
+        default, rulesBtn, rolesBtn);
 
     await bot.SendEmbedAsync(welcomeChannel, embed);
 };

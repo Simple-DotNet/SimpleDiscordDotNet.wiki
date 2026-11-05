@@ -20,6 +20,8 @@ This guide covers Discord message components in SimpleDiscordDotNet, including b
   - [Resolved Entity Data](#resolved-entity-data)
   - [Emoji Support](#emoji-support)
 - [File Attachments](#file-attachments)
+- [Modals](#modals)
+- [Layout Messages](#layout-messages)
 - [Best Practices](#best-practices)
 
 ## Overview
@@ -31,6 +33,8 @@ Components are interactive elements you can add to Discord messages. SimpleDisco
 - **Entity Select Menus** - User, role, channel, and mentionable selectors
 - **Resolved Data** - Automatic entity resolution for select menus
 - **File Attachments** - Send files with messages
+- **Modals** - Pop-up forms, defined as plain classes
+- **Layout Messages** - Containers, sections, galleries and text blocks
 
 All components are handled through an attribute-based system with zero reflection for maximum performance.
 
@@ -60,10 +64,9 @@ var linkBtn = new Button("Documentation", "https://github.com/yourrepo");
 var disabledBtn = new Button("Unavailable", "button_disabled", style: 1, disabled: true);
 
 // Send message with buttons
-await ctx.RespondAsync("Choose an action:", components: new[]
-{
-    new ActionRow(primaryBtn, secondaryBtn, dangerBtn)
-});
+await ctx.RespondAsync(new MessageBuilder()
+    .WithContent("Choose an action:")
+    .WithComponents(new ActionRow(primaryBtn, secondaryBtn, dangerBtn)));
 ```
 
 **Button Styles:**
@@ -95,7 +98,7 @@ var select = new StringSelect(
     max: 1
 );
 
-await ctx.RespondAsync("Pick one:", components: new[] { new ActionRow(select) });
+await ctx.RespondAsync(new MessageBuilder().WithContent("Pick one:").WithComponents(new ActionRow(select)));
 ```
 
 ### User Select
@@ -110,7 +113,7 @@ var userSelect = new UserSelect(
     max: 5
 );
 
-await ctx.RespondAsync("Select users:", components: new[] { new ActionRow(userSelect) });
+await ctx.RespondAsync(new MessageBuilder().WithContent("Select users:").WithComponents(new ActionRow(userSelect)));
 ```
 
 **With Default Values:**
@@ -141,7 +144,7 @@ var roleSelect = new RoleSelect(
     max: 3
 );
 
-await ctx.RespondAsync("Pick roles:", components: new[] { new ActionRow(roleSelect) });
+await ctx.RespondAsync(new MessageBuilder().WithContent("Pick roles:").WithComponents(new ActionRow(roleSelect)));
 ```
 
 **With Default Values:**
@@ -174,7 +177,7 @@ var channelSelect = new ChannelSelect(
     max: 1
 );
 
-await ctx.RespondAsync("Pick a channel:", components: new[] { new ActionRow(channelSelect) });
+await ctx.RespondAsync(new MessageBuilder().WithContent("Pick a channel:").WithComponents(new ActionRow(channelSelect)));
 ```
 
 **With Default Values:**
@@ -203,7 +206,7 @@ var mentionableSelect = new MentionableSelect(
     max: 10
 );
 
-await ctx.RespondAsync("Pick mentionables:", components: new[] { new ActionRow(mentionableSelect) });
+await ctx.RespondAsync(new MessageBuilder().WithContent("Pick mentionables:").WithComponents(new ActionRow(mentionableSelect)));
 ```
 
 ## Component Handlers
@@ -358,7 +361,7 @@ public async Task HandleTeamSelect(InteractionContext ctx)
     }
 
     // Or get a single user if you expect only one
-    var singleUser = ctx.GetResolvedUser();
+    var singleUser = ctx.GetResolvedUsers().FirstOrDefault();
     if (singleUser != null)
     {
         await ctx.RespondAsync($"Selected: {singleUser.Username}");
@@ -522,6 +525,126 @@ MessageBuilder AddFile(string fileName, Stream stream)
 Task<MessageBuilder> AddFileAsync(string fileName, Stream stream, CancellationToken ct = default)
 ```
 
+## Modals
+
+A modal is a pop-up form. Define one as a class, and the source generator builds it and fills it in for you.
+
+```csharp
+using SimpleDiscordNet.Commands;
+using SimpleDiscordNet.Entities;
+
+[Modal("Report a bug")]
+public sealed class BugReport
+{
+    [ModalText("Title", MaxLength = 80, Placeholder = "What went wrong?")]
+    public string Title { get; set; } = "";
+
+    [ModalText("Details", Paragraph = true, Description = "Steps to reproduce help a lot")]
+    public string? Details { get; set; }
+
+    [ModalSelect("Severity", "Low:low", "Medium:medium", "High:high")]
+    public string Severity { get; set; } = "";
+
+    [ModalFile("Screenshots", FileTypes = ["image"])]
+    public Attachment[] Screenshots { get; set; } = [];
+
+    [ModalCheckbox("Keep me updated")]
+    public bool Subscribe { get; set; }
+}
+
+public sealed class BugCommands
+{
+    [NoDefer]
+    [SlashCommand("bug", "Report a bug")]
+    public async Task BugAsync(InteractionContext ctx)
+    {
+        await ctx.OpenModalAsync<BugReport>();
+    }
+
+    [Ephemeral]
+    [ModalHandler]
+    public async Task OnBugReport(InteractionContext ctx, BugReport report)
+    {
+        await ctx.RespondAsync($"Thanks! Logged \"{report.Title}\" as {report.Severity}.");
+    }
+}
+```
+
+`[NoDefer]` is needed on the handler that opens the modal, because Discord only allows a modal as the first response.
+
+### Field Attributes
+
+| Attribute | Property type | Shows |
+|-----------|---------------|-------|
+| `[ModalText]` | `string` | A text box. `Paragraph = true` makes it multi-line |
+| `[ModalSelect]` | `string`, or `string[]` for several | A dropdown |
+| `[ModalRadio]` | `string` | A list where one option can be picked |
+| `[ModalCheckboxes]` | `string[]` | A list of checkboxes |
+| `[ModalCheckbox]` | `bool` | One yes/no checkbox |
+| `[ModalUserSelect]` | `ulong`, or `ulong[]` for several | A user picker |
+| `[ModalRoleSelect]` | `ulong`, or `ulong[]` for several | A role picker |
+| `[ModalChannelSelect]` | `ulong`, or `ulong[]` for several | A channel picker |
+| `[ModalFile]` | `Attachment`, or `Attachment[]` for several | A file upload |
+
+Good to know:
+
+- A modal holds 1 to 5 fields.
+- A field is required unless its property is nullable, such as `string?`.
+- Options can be `"Label"` or `"Label:value"`. Your property receives the value.
+- Every field attribute accepts `Description`, shown under the label.
+- A form needs a parameterless constructor and settable properties. The compiler reports an error if a form isn't valid.
+
+### Pre-filling a Form
+
+Pass an instance to fill in its text boxes and checkboxes:
+
+```csharp
+await ctx.OpenModalAsync(new BugReport { Title = "Crash on startup" });
+```
+
+### Building a Modal by Hand
+
+If the fields aren't known until runtime, build the modal yourself. Handle it with `[ComponentHandler]` using the same ID, and read values with `ctx.GetModalValue`, `GetModalValues`, `GetModalBool`, `GetModalId`, `GetModalIds` or `GetModalFiles`.
+
+```csharp
+await ctx.OpenModalAsync("rename", "Rename", default,
+    new Label("New name", new TextInput("name", maxLength: 32)));
+```
+
+## Layout Messages
+
+Layout components, also known as Components V2, let you arrange text, images and buttons without an embed. `MessageBuilder` sets up everything Discord needs.
+
+```csharp
+var message = new MessageBuilder()
+    .WithText("# Deployment finished")
+    .WithContainer(
+        new TextDisplay("All **12** checks passed."),
+        new Separator(),
+        new Section("View the full report", new Button("Open", "open_report")),
+        new Button("Roll back", "rollback", style: 4))
+    .WithGallery("https://example.com/chart.png");
+
+await channel.SendMessageAsync(message);
+```
+
+| Builder method | Component | Shows |
+|----------------|-----------|-------|
+| `WithText` | `TextDisplay` | A block of markdown |
+| `WithContainer` | `Container` | A box around other components |
+| `WithSection` | `Section` | Text with a button or `Thumbnail` beside it |
+| `WithGallery` | `MediaGallery` | 1 to 10 images or videos |
+| `WithSeparator` | `Separator` | Space, with an optional divider line |
+| `WithComponents` | `FileComponent` | A file attached with `AddFile` |
+
+Give a container an accent color:
+
+```csharp
+var box = new Container(new TextDisplay("Build passed")).WithColor(DiscordColor.Green);
+```
+
+Buttons and selects inside a container are placed into rows for you. A layout message can't have embeds or a poll, and the builder throws if you combine them. Text from `WithContent` is moved into the layout.
+
 ## Best Practices
 
 ### Component Organization
@@ -641,13 +764,13 @@ public sealed class ConfigMenuCommands
         var saveBtn = new Button("Save", "config_save", style: 3);
         var cancelBtn = new Button("Cancel", "config_cancel", style: 4);
 
-        await ctx.RespondAsync("Configure settings:", components: new[]
-        {
-            new ActionRow(userSelect),
-            new ActionRow(roleSelect),
-            new ActionRow(channelSelect),
-            new ActionRow(saveBtn, cancelBtn)
-        });
+        await ctx.RespondAsync(new MessageBuilder()
+            .WithContent("Configure settings:")
+            .WithComponents(
+                new ActionRow(userSelect),
+                new ActionRow(roleSelect),
+                new ActionRow(channelSelect),
+                new ActionRow(saveBtn, cancelBtn)));
     }
 
     [ButtonHandler("config_save")]
@@ -673,14 +796,14 @@ public sealed class ConfigMenuCommands
     [RoleSelectHandler("config_modrole")]
     public async Task SelectModRole(InteractionContext ctx)
     {
-        var role = ctx.GetResolvedRole();
+        var role = ctx.GetResolvedRoles().FirstOrDefault();
         await ctx.RespondAsync($"Mod role: {role?.Name}", ephemeral: true);
     }
 
     [ChannelSelectHandler("config_log")]
     public async Task SelectLogChannel(InteractionContext ctx)
     {
-        var channel = ctx.GetResolvedChannel();
+        var channel = ctx.GetResolvedChannels().FirstOrDefault();
         await ctx.RespondAsync($"Log channel: {channel?.Name}", ephemeral: true);
     }
 }
@@ -689,6 +812,6 @@ public sealed class ConfigMenuCommands
 ---
 
 For more examples and advanced use cases, see:
-- [Commands Guide](Commands.md)
-- [API Reference](API-Reference.md)
-- [Getting Started](Getting-Started.md)
+- [Commands Guide](Commands)
+- [API Reference](API-Reference)
+- [Getting Started](Getting-Started)

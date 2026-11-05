@@ -80,31 +80,30 @@ Without the generator, command/component discovery won't work.
 ### Clone the Repository
 
 ```bash
-git clone https://github.com/SimpleDiscordNet/SimpleDiscordNet.git
+git clone https://github.com/Simple-DotNet/SimpleDiscordDotNet.git
 ```
 
-### Add to Your Solution (.NET CLI)
+### Add the Projects to Your Solution
 
 ```bash
-# Add both projects to your solution
-dotnet sln add .\SimpleDiscordNet\SimpleDiscordNet\SimpleDiscordNet.csproj
-dotnet sln add .\SimpleDiscordNet\SimpleDiscordNet.Generators\SimpleDiscordNet.Generators.csproj
-
-# Reference both projects from your app
-dotnet add <YourApp.csproj> reference .\SimpleDiscordNet\SimpleDiscordNet\SimpleDiscordNet.csproj
-dotnet add <YourApp.csproj> reference .\SimpleDiscordNet\SimpleDiscordNet.Generators\SimpleDiscordNet.Generators.csproj
+dotnet sln add SimpleDiscordDotNet/SimpleDiscordNet/SimpleDiscordNet.csproj
+dotnet sln add SimpleDiscordDotNet/SimpleDiscordNet.Generators/SimpleDiscordNet.Generators.csproj
+dotnet add <YourApp.csproj> reference SimpleDiscordDotNet/SimpleDiscordNet/SimpleDiscordNet.csproj
 ```
 
-### Add to Your Solution (Visual Studio)
+### Reference the Generator as an Analyzer
 
-1. **File → Add → Existing Project**
-   - Add `SimpleDiscordNet/SimpleDiscordNet/SimpleDiscordNet.csproj`
-   - Add `SimpleDiscordNet/SimpleDiscordNet.Generators/SimpleDiscordNet.Generators.csproj`
+A plain project reference doesn't run a source generator. Add this to your app's project file:
 
-2. Right-click your app project → **Add → Project Reference**
-   - Check both **SimpleDiscordNet** and **SimpleDiscordNet.Generators**
+```xml
+<ItemGroup>
+  <ProjectReference Include="SimpleDiscordDotNet/SimpleDiscordNet.Generators/SimpleDiscordNet.Generators.csproj"
+                    OutputItemType="Analyzer"
+                    ReferenceOutputAssembly="false" />
+</ItemGroup>
+```
 
-3. Build the solution to trigger source generation
+Build the solution to trigger source generation.
 
 ---
 
@@ -161,7 +160,7 @@ Now that SimpleDiscordNet is installed:
 
 1. **[Create your first bot](Getting-Started)** - Follow the getting started guide
 2. **[Configure Discord Application](Getting-Started#setting-up-your-discord-bot)** - Get your bot token and intents
-3. **[Write slash commands](Slash-Commands)** - Add functionality to your bot
+3. **[Write slash commands](Commands)** - Add functionality to your bot
 
 ---
 
@@ -201,7 +200,7 @@ If you get version conflicts:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SimpleDiscordDotNet" Version="1.0.3" />
+  <PackageReference Include="SimpleDiscordDotNet" Version="1.11.0" />
 </ItemGroup>
 ```
 
@@ -209,4 +208,4 @@ Specify an explicit version number.
 
 ---
 
-**Need help?** Check the [FAQ](FAQ) or open an issue on [GitHub](https://github.com/SimpleDiscordNet/SimpleDiscordNet/issues).
+**Need help?** Check the [FAQ](FAQ) or open an issue on [GitHub](https://github.com/Simple-DotNet/SimpleDiscordDotNet/issues).

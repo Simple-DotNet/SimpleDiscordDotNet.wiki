@@ -1,6 +1,6 @@
 # Moderation
 
-Complete guide to Discord server moderation features in SimpleDiscordNet v1.9.0+.
+Complete guide to Discord server moderation features in SimpleDiscordNet v1.8.0+.
 
 ## Table of Contents
 
@@ -65,9 +65,9 @@ var bans = await bot.GetGuildBansAsync(guildId);
 
 foreach (var ban in bans)
 {
-    Console.WriteLine($"User: {ban.user.username}#{ban.user.discriminator}");
+    Console.WriteLine($"User: {ban.user.FullUsername}");
     Console.WriteLine($"Reason: {ban.reason ?? "No reason provided"}");
-    Console.WriteLine($"User ID: {ban.user.id}");
+    Console.WriteLine($"User ID: {ban.user.Id}");
     Console.WriteLine();
 }
 ```
@@ -100,6 +100,18 @@ else
 **Required Permission**: `BAN_MEMBERS`
 
 **Returns**: `DiscordBan?` (null if user is not banned)
+
+### Banning Many Users at Once
+
+`BulkBanAsync` bans up to 200 users in one request, which is useful during a raid.
+
+```csharp
+var result = await guild.BulkBanAsync(userIds, deleteMessageSeconds: 3600, reason: "Raid");
+
+Console.WriteLine($"Banned {result!.Banned_Users.Length}, failed {result.Failed_Users.Length}");
+```
+
+**Required Permissions**: `BAN_MEMBERS` and `MANAGE_GUILD`
 
 ## Member Kicks
 
@@ -362,13 +374,11 @@ public sealed record DiscordAuditLogEntry
 ### 1. Always Check Permissions
 
 ```csharp
-// Check if bot has permission before attempting moderation
-var botMember = await bot.GetGuildMemberAsync(guildId, bot.User!.Id);
-bool canBan = botMember?.Permissions?.HasFlag(PermissionFlags.BanMembers) ?? false;
-
-if (canBan)
+// Check that the person running the command is allowed to do this.
+// In an interaction, ctx.Member.Permissions holds their permissions in that channel.
+if (ctx.Member?.HasPermission(PermissionFlags.BanMembers) == true)
 {
-    await bot.BanMemberAsync(guildId, userId);
+    await bot.BanMemberAsync(guildId, userId, reason: "Requested by a moderator");
 }
 ```
 
@@ -390,13 +400,10 @@ await bot.BanMemberAsync(guildId, userId, deleteMessageDays: 7);
 
 ### 3. Provide Reasons
 
-While Discord's API doesn't require reasons, always track them for accountability.
+Discord doesn't require reasons, but they make the audit log far more useful. `KickMemberAsync`, `BanMemberAsync`, `UnbanMemberAsync`, `TimeoutMemberAsync` and `RemoveTimeoutMemberAsync` all take an optional `reason`, which appears in the server's audit log.
 
 ```csharp
-// Store reason in your database even if Discord API doesn't accept it directly
-var reason = "Spam and harassment";
-await database.SaveBanReasonAsync(guildId, userId, reason, moderatorId);
-await bot.BanMemberAsync(guildId, userId, deleteMessageDays: 7);
+await bot.BanMemberAsync(guildId, userId, deleteMessageDays: 7, reason: "Spam and harassment");
 ```
 
 ### 4. Implement Cooldowns

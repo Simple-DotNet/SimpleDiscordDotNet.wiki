@@ -35,7 +35,7 @@ var allUsers = DiscordContext.Users;
 var channel = DiscordContext.GetChannel(channelId);
 var guild = DiscordContext.GetGuild(guildId);
 var member = DiscordContext.GetMember(guildId, userId);
-var role = DiscordContext.GetRole(guildId, roleId);
+var role = DiscordContext.GetRole(roleId);
 ```
 
 ### Live Observable Collections (UI Binding)
@@ -44,7 +44,9 @@ SimpleDiscordNet provides live observable collections that automatically update 
 
 ```csharp
 // Configure bot with UI thread marshaling
-var bot = DiscordBot.CreateBuilder(token, intents)
+var bot = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithIntents(intents)
     .WithSynchronizationContext(SynchronizationContext.Current) // Capture UI thread
     .Build();
 
@@ -292,6 +294,49 @@ await role.ModifyChannelPermissionsAsync(channel,
 await channel.DeleteAsync();
 ```
 
+### Threads
+
+```csharp
+// A public thread, or a private one with isPrivate: true
+var thread = await channel.CreateThreadAsync("Planning");
+
+// A thread attached to a message
+var discussion = await message.CreateThreadAsync("Discussion");
+
+// Find existing threads
+var active = await guild.GetActiveThreadsAsync();
+var archived = await channel.GetArchivedThreadsAsync();
+```
+
+A thread is a `DiscordChannel`, so `SendMessageAsync` works on it. Check `IsThread`, and read `Thread_Metadata` for details such as `Archived` and `Locked`.
+
+### Forum Posts
+
+```csharp
+var post = new MessageBuilder()
+    .WithContent("Version 2 is out!")
+    .WithAppliedTags(forum.Available_Tags![0].Id.ToString());
+
+// The returned message's ChannelId is the new post's thread
+var first = await forum.CreateForumPostAsync("Patch notes", post);
+```
+
+`IsForum` is true for forum and media channels, and `Available_Tags` lists their tags. `WithForumPost` on a `MessageBuilder` does the same job through `SendMessageAsync`.
+
+### Hidden Channels
+
+Discord hides the details of channels the bot can't view. They still appear in the cache, named `___hidden___`.
+
+```csharp
+foreach (var channel in guild.Channels)
+{
+    if (channel.IsObfuscated)
+        continue; // Only the ID, type, position and parent are reliable
+}
+```
+
+If the bot gains access, a `ChannelUpdated` event delivers the full channel. `GetGuildChannelsAsync` leaves these channels out.
+
 ## Guilds
 
 ### Properties
@@ -395,6 +440,13 @@ Console.WriteLine($"Username: {member.User.Username}");
 Console.WriteLine($"User ID: {member.User.Id}");
 ```
 
+### Finding Members
+
+```csharp
+// Members whose username or nickname starts with "sam"
+var members = await guild.SearchMembersAsync("sam");
+```
+
 ## Messages
 
 ### Properties
@@ -408,12 +460,17 @@ Each `DiscordMessage` has:
 - `Embeds` - Array of embeds
 - `Attachments` - Array of file attachments
 - `Pinned` - Whether message is pinned
+- `Poll` - The message's poll, on messages fetched through REST
 
 ### Message Operations
 
 ```csharp
-// Pin a message
+// Pin and unpin a message. Requires the PinMessages permission.
 await message.PinAsync();
+await message.UnpinAsync();
+
+// Forward a message to another channel
+await message.ForwardAsync(logChannelId);
 
 // Delete a message
 await message.DeleteAsync();
@@ -436,6 +493,45 @@ await sentMessage.PinAsync();
 
 // Send a DM
 var dmMessage = await user.SendDMAsync("Private message!");
+```
+
+### Polls
+
+```csharp
+// A quick poll that runs for 24 hours
+await channel.SendMessageAsync(new MessageBuilder().WithPoll("Pizza or tacos?", "Pizza", "Tacos"));
+
+// A poll with custom settings
+var poll = new PollBuilder("What should we play?")
+    .AddAnswer("Chess", "♟️")
+    .AddAnswer("Go")
+    .WithDuration(hours: 48)
+    .AllowMultipleAnswers();
+
+var sent = await channel.SendMessageAsync(new MessageBuilder().WithPoll(poll));
+
+// See who voted, and end it early
+var voters = await sent!.GetPollVotersAsync(sent.Poll!.Answers[0].Answer_Id);
+await sent.EndPollAsync();
+```
+
+`PollVoteAdded` and `PollVoteRemoved` report votes as they happen. They need the `GuildMessagePolls` or `DirectMessagePolls` intent.
+
+### Searching Messages
+
+```csharp
+var results = await guild.SearchMessagesAsync("release notes");
+```
+
+This needs the Read Message History permission and the Message Content intent. Discord may return fewer results than the limit.
+
+### Application Emojis
+
+Emojis owned by your application work in every guild the bot is in.
+
+```csharp
+var emojis = await bot.GetApplicationEmojisAsync();
+await bot.CreateApplicationEmojiAsync("party", "data:image/png;base64,...");
 ```
 
 ## Roles
@@ -600,6 +696,6 @@ if (existingChannel == null)
 
 ## Next Steps
 
-- Learn about [Gateway Events](Events.md) to react to entity changes
-- Explore [Commands](Commands.md) for handling user interactions
-- Check the [API Reference](API-Reference.md) for complete entity documentation
+- Learn about [Gateway Events](Events) to react to entity changes
+- Explore [Commands](Commands) for handling user interactions
+- Check the [API Reference](API-Reference) for complete entity documentation

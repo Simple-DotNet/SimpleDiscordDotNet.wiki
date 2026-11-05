@@ -10,10 +10,9 @@ Use `EmbedBuilder` to create embeds:
 var embed = new EmbedBuilder()
     .WithTitle("Hello, World!")
     .WithDescription("This is an embed message")
-    .WithColor(DiscordColor.Blue)
-    .Build();
+    .WithColor(DiscordColor.Blue);
 
-await channel.SendMessageAsync(embed: embed);
+await channel.SendMessageAsync("", embed);
 ```
 
 ## EmbedBuilder
@@ -23,8 +22,7 @@ await channel.SendMessageAsync(embed: embed);
 ```csharp
 var embed = new EmbedBuilder()
     .WithTitle("Bot Status")
-    .WithDescription("The bot is online and ready!")
-    .Build();
+    .WithDescription("The bot is online and ready!");
 ```
 
 ### Colors
@@ -54,8 +52,7 @@ var embed = new EmbedBuilder()
     .WithTitle("Server Info")
     .AddField("Members", "1,234", inline: true)
     .AddField("Channels", "42", inline: true)
-    .AddField("Owner", "John#1234", inline: true)
-    .Build();
+    .AddField("Owner", "John#1234", inline: true);
 ```
 
 **Inline fields** appear side-by-side (up to 3 per row).
@@ -68,8 +65,7 @@ Add timestamps to embeds:
 var embed = new EmbedBuilder()
     .WithTitle("Event Log")
     .WithDescription("User joined the server")
-    .WithTimestamp(DateTimeOffset.Now)
-    .Build();
+    .WithTimestamp(DateTimeOffset.Now);
 ```
 
 ### Footer
@@ -78,8 +74,7 @@ Add footer text and icon:
 
 ```csharp
 var embed = new EmbedBuilder()
-    .WithFooter("Bot v1.0", "https://example.com/icon.png")
-    .Build();
+    .WithFooter("Bot v1.0", "https://example.com/icon.png");
 ```
 
 ### Images and Thumbnails
@@ -87,9 +82,8 @@ var embed = new EmbedBuilder()
 ```csharp
 var embed = new EmbedBuilder()
     .WithTitle("Image Example")
-    .WithImageUrl("https://example.com/image.png")
-    .WithThumbnailUrl("https://example.com/thumb.png")
-    .Build();
+    .WithImage("https://example.com/image.png")
+    .WithThumbnail("https://example.com/thumb.png");
 ```
 
 ### Author
@@ -98,8 +92,7 @@ Add author information:
 
 ```csharp
 var embed = new EmbedBuilder()
-    .WithAuthor("John Doe", "https://example.com/avatar.png", "https://example.com")
-    .Build();
+    .WithAuthor("John Doe", "https://example.com/avatar.png", "https://example.com");
 ```
 
 ### URL
@@ -109,8 +102,7 @@ Make the title clickable:
 ```csharp
 var embed = new EmbedBuilder()
     .WithTitle("Visit our website")
-    .WithUrl("https://example.com")
-    .Build();
+    .WithUrl("https://example.com");
 ```
 
 ## Complete Example
@@ -120,18 +112,15 @@ var embed = new EmbedBuilder()
     .WithTitle("Server Statistics")
     .WithDescription("Here are the current server statistics")
     .WithColor(DiscordColor.Blue)
-    .WithThumbnailUrl(guild.IconUrl)
-    .AddField("Total Members", guild.MemberCount.ToString(), inline: true)
-    .AddField("Online Members", onlineCount.ToString(), inline: true)
+    .WithThumbnail(guild.GetIconUrl() ?? string.Empty)
+    .AddField("Total Members", guild.Member_Count?.ToString() ?? "Unknown", inline: true)
     .AddField("Channels", guild.Channels.Count.ToString(), inline: true)
-    .AddField("Roles", guild.Roles.Count.ToString(), inline: true)
-    .AddField("Created", guild.CreatedAt.ToString("MMM dd, yyyy"), inline: true)
-    .AddField("Owner", guild.Owner.Username, inline: true)
+    .AddField("Roles", guild.Roles?.Length.ToString() ?? "0", inline: true)
+    .AddField("Owner", $"<@{guild.Owner_Id}>", inline: true)
     .WithFooter($"Server ID: {guild.Id}")
-    .WithTimestamp(DateTimeOffset.Now)
-    .Build();
+    .WithTimestamp(DateTimeOffset.Now);
 
-await channel.SendMessageAsync(embed: embed);
+await channel.SendMessageAsync("", embed);
 ```
 
 ## Embed Limits
@@ -171,20 +160,17 @@ DiscordColor.DarkGray   // #607d8b
 ## Using Embeds in Commands
 
 ```csharp
-[SlashCommand("status", "Check bot status")]
-public class StatusCommand
+public class StatusCommands
 {
-    public async Task ExecuteAsync(InteractionContext context)
+    [SlashCommand("status", "Check bot status")]
+    public async Task StatusAsync(InteractionContext context)
     {
         var embed = new EmbedBuilder()
             .WithTitle("Bot Status")
             .WithDescription("All systems operational")
             .WithColor(DiscordColor.Green)
-            .AddField("Latency", $"{context.Bot.Latency}ms", inline: true)
-            .AddField("Uptime", GetUptime(), inline: true)
-            .AddField("Guilds", context.Bot.Guilds.Count.ToString(), inline: true)
-            .WithTimestamp(DateTimeOffset.Now)
-            .Build();
+            .AddField("Guilds", DiscordContext.Guilds.Count.ToString(), inline: true)
+            .WithTimestamp(DateTimeOffset.Now);
 
         await context.RespondAsync(embed: embed);
     }
@@ -196,15 +182,10 @@ public class StatusCommand
 Send up to 10 embeds in one message:
 
 ```csharp
-var embed1 = new EmbedBuilder()
-    .WithTitle("First Embed")
-    .Build();
+var embed1 = new EmbedBuilder().WithTitle("First Embed");
+var embed2 = new EmbedBuilder().WithTitle("Second Embed");
 
-var embed2 = new EmbedBuilder()
-    .WithTitle("Second Embed")
-    .Build();
-
-await channel.SendMessageAsync(embeds: new[] { embed1, embed2 });
+await channel.SendMessageAsync(new MessageBuilder().WithEmbeds(embed1, embed2));
 ```
 
 ## Embed with Text
@@ -212,35 +193,29 @@ await channel.SendMessageAsync(embeds: new[] { embed1, embed2 });
 Combine regular text with embeds:
 
 ```csharp
-await channel.SendMessageAsync(
-    content: "Check out this information:",
-    embed: embed
-);
+await channel.SendMessageAsync("Check out this information:", embed);
 ```
 
 ## User Profile Example
 
 ```csharp
-[SlashCommand("userinfo", "Get user information")]
-public class UserInfoCommand
+public class ProfileCommands
 {
-    public async Task ExecuteAsync(InteractionContext context, User user)
+    [SlashCommand("userinfo", "Get user information")]
+    public async Task UserInfoAsync(InteractionContext context, DiscordMember member)
     {
-        var member = await context.Guild.GetMemberAsync(user.Id);
+        DiscordUser user = member.User;
 
         var embed = new EmbedBuilder()
-            .WithTitle($"{user.Username}'s Profile")
-            .WithThumbnailUrl(user.AvatarUrl)
+            .WithTitle($"{member.DisplayName}'s Profile")
+            .WithThumbnail(user.GetAvatarUrl() ?? user.GetDefaultAvatarUrl())
             .WithColor(DiscordColor.Blue)
             .AddField("Username", user.Username, inline: true)
             .AddField("ID", user.Id.ToString(), inline: true)
-            .AddField("Discriminator", user.Discriminator, inline: true)
-            .AddField("Joined Server", member.JoinedAt.ToString("MMM dd, yyyy"), inline: true)
-            .AddField("Account Created", user.CreatedAt.ToString("MMM dd, yyyy"), inline: true)
-            .AddField("Roles", string.Join(", ", member.Roles.Select(r => r.Name)), inline: false)
-            .WithFooter($"Requested by {context.User.Username}")
-            .WithTimestamp(DateTimeOffset.Now)
-            .Build();
+            .AddField("Joined Server", member.Joined_At ?? "Unknown", inline: true)
+            .AddField("Roles", member.Roles.Length.ToString(), inline: true)
+            .WithFooter($"Requested by {context.Username}")
+            .WithTimestamp(DateTimeOffset.Now);
 
         await context.RespondAsync(embed: embed);
     }
@@ -255,11 +230,12 @@ Use red embeds for errors:
 var errorEmbed = new EmbedBuilder()
     .WithTitle("❌ Error")
     .WithDescription("You don't have permission to use this command.")
-    .WithColor(DiscordColor.Red)
-    .Build();
+    .WithColor(DiscordColor.Red);
 
-await context.RespondAsync(embed: errorEmbed, ephemeral: true);
+await context.RespondAsync(embed: errorEmbed);
 ```
+
+To show an error only to the user, put `[Ephemeral]` on the command. See [Commands](Commands).
 
 ## Success Messages
 
@@ -269,8 +245,7 @@ Use green embeds for success:
 var successEmbed = new EmbedBuilder()
     .WithTitle("✅ Success")
     .WithDescription($"Successfully banned {user.Username}")
-    .WithColor(DiscordColor.Green)
-    .Build();
+    .WithColor(DiscordColor.Green);
 
 await context.RespondAsync(embed: successEmbed);
 ```
@@ -288,6 +263,6 @@ await context.RespondAsync(embed: successEmbed);
 
 ## Next Steps
 
-- [Commands](Commands.md) - Use embeds in slash commands
-- [Events](Events.md) - Send embeds in response to events
-- [API Reference](API-Reference.md) - Full API documentation
+- [Commands](Commands) - Use embeds in slash commands
+- [Events](Events) - Send embeds in response to events
+- [API Reference](API-Reference) - Full API documentation

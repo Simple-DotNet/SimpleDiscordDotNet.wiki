@@ -133,10 +133,11 @@ namespace MyDiscordBot.Commands;
 
 public sealed class BasicCommands
 {
+    [Ephemeral]
     [SlashCommand("hello", "Say hello to the bot")]
     public async Task HelloAsync(InteractionContext ctx)
     {
-        await ctx.RespondAsync("Hello! 👋", ephemeral: true);
+        await ctx.RespondAsync("Hello! 👋");
     }
 
     [SlashCommand("ping", "Check if the bot is responding")]
@@ -149,7 +150,7 @@ public sealed class BasicCommands
 
 **Notes:**
 - Command names must be lowercase
-- `ephemeral: true` makes the response visible only to the user
+- `[Ephemeral]` makes the handler's replies visible only to the user
 - No need to register commands manually - the source generator handles it!
 - **🆕 v1.10.9**: Add file attachments with `fileName` and `fileData` parameters — the SDK auto-defers for you
 
@@ -308,20 +309,20 @@ public async Task InfoAsync(InteractionContext ctx)
 Congratulations! You've created your first Discord bot. Here's what to explore next:
 
 ### Learn More Features
-- **[Slash Commands](Slash-Commands)** - Advanced command features
-- **[Components & Modals](Components-and-Modals)** - Interactive buttons and forms
-- **[Messages & Embeds](Messages-and-Embeds)** - Rich message formatting
+- **[Feature Examples](Feature-Examples)** - A simple and a realistic example of every feature
+- **[Commands](Commands)** - Advanced command features
+- **[Components](Components)** - Interactive buttons and forms
+- **[Embeds](Embeds)** - Rich message formatting
 - **[Events](Events)** - Respond to Discord events
 
 ### Add Bot Features
-- **[Reactions](Reactions)** - Add reaction-based features
-- **[Permissions & Roles](Permissions-and-Roles)** - Manage server roles
+- **[Permissions](Permissions)** - Manage server roles
 - **[Moderation](Moderation)** - Kick, ban, and moderate members
-- **[DiscordContext](DiscordContext)** - Access server data from anywhere
+- **[Entities](Entities)** - Access server data from anywhere with `DiscordContext`
 
 ### Advanced Topics
-- **[Dependency Injection](Dependency-Injection)** - Use DI containers
-- **[AOT & Trimming](AOT-and-Trimming)** - Native AOT compilation
+- **[Dependency Injection](Configuration#dependency-injection)** - Use DI containers
+- **[Native AOT](Performance-Optimizations#native-aot)** - Native AOT compilation
 - **[Examples](Examples)** - Complete bot examples
 
 ---
@@ -359,4 +360,4 @@ Congratulations! You've created your first Discord bot. Here's what to explore n
 
 ---
 
-**Need more help?** Check the [FAQ](FAQ) or [open an issue](https://github.com/SimpleDiscordNet/SimpleDiscordNet/issues).
+**Need more help?** Check the [FAQ](FAQ) or [open an issue](https://github.com/Simple-DotNet/SimpleDiscordDotNet/issues).

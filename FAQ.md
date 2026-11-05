@@ -13,7 +13,6 @@ SimpleDiscordNet is a modern, lightweight .NET library for building Discord bots
 - **Lightweight**: Minimal dependencies and memory-optimized performance
 - **Source Generators**: Compile-time code generation for zero reflection overhead
 - **Modern .NET**: Built for .NET 10 with Span<T>, Memory<T>, and native AOT support
-- **High Performance**: 30-50% less GC pressure through span-based APIs
 - **Simple API**: Intuitive, easy-to-learn interface
 - **Type-safe**: Strong typing throughout the library
 
@@ -53,8 +52,8 @@ Privileged intents must be enabled in the Discord Developer Portal.
 Check these common issues:
 
 1. Did you call `await bot.StartAsync()`?
-2. Did you register commands with `commandService.RegisterCommands()`?
-3. Did you sync commands with `await commandService.SyncCommandsAsync()`?
+2. Did you sync commands with `await bot.SyncSlashCommandsAsync(...)` or `await bot.SyncGlobalCommandsAsync()`?
+3. Does your project reference the package normally, so the source generator runs?
 4. Are you using the correct guild ID for guild commands?
 5. Does the bot have the `applications.commands` scope?
 
@@ -63,7 +62,7 @@ Check these common issues:
 This happens when using **global commands**. Use guild commands during development:
 
 ```csharp
-await commandService.SyncCommandsAsync(guildId: YOUR_GUILD_ID);
+await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID" });
 ```
 
 Guild commands update instantly!
@@ -73,42 +72,45 @@ Guild commands update instantly!
 ### How do I create a slash command?
 
 ```csharp
-[SlashCommand("hello", "Says hello")]
-public class HelloCommand
+public class MyCommands
 {
-    public async Task ExecuteAsync(InteractionContext context)
+    [SlashCommand("hello", "Says hello")]
+    public async Task HelloAsync(InteractionContext context)
     {
         await context.RespondAsync("Hello!");
     }
 }
 ```
 
-Then register it:
+The source generator finds it automatically. Then send your commands to Discord:
 
 ```csharp
-commandService.RegisterCommands(Assembly.GetExecutingAssembly());
-await commandService.SyncCommandsAsync();
+await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID" });
 ```
 
 ### How do I add command parameters?
 
-Add parameters to your `ExecuteAsync` method:
+Add parameters to your method. They become command options:
 
 ```csharp
-public async Task ExecuteAsync(InteractionContext context, string message, User user)
+[SlashCommand("say", "Say something to someone")]
+public async Task SayAsync(InteractionContext context, string message, DiscordUser user)
 {
     await context.RespondAsync($"{user.Username}: {message}");
 }
 ```
+
+Supported types are `string`, `int`, `long`, `ulong`, `bool`, `double`, `float`, `DiscordUser`, `DiscordMember`, `DiscordChannel`, `DiscordRole` and `Attachment`.
 
 ### Can I have optional parameters?
 
 Yes! Use default values:
 
 ```csharp
-public async Task ExecuteAsync(InteractionContext context, string message, bool ephemeral = false)
+[SlashCommand("echo", "Repeat a message")]
+public async Task EchoAsync(InteractionContext context, string message, string suffix = "!")
 {
-    await context.RespondAsync(message, ephemeral: ephemeral);
+    await context.RespondAsync(message + suffix);
 }
 ```
 
@@ -121,10 +123,10 @@ Use `[SlashCommandGroup]`:
 public class AdminCommands
 {
     [SlashCommand("ban", "Ban a user")]
-    public async Task BanAsync(InteractionContext context, User user) { }
+    public async Task BanAsync(InteractionContext context, DiscordUser user) { }
 
     [SlashCommand("kick", "Kick a user")]
-    public async Task KickAsync(InteractionContext context, User user) { }
+    public async Task KickAsync(InteractionContext context, DiscordUser user) { }
 }
 ```
 
@@ -138,7 +140,7 @@ Use `[SlashCommandSubGroup]` alongside `[SlashCommandGroup]` on the same class:
 public class UserConfigCommands
 {
     [SlashCommand("set", "Set a user setting")]
-    public async Task SetAsync(InteractionContext context, User user, string key, string value) { }
+    public async Task SetAsync(InteractionContext context, DiscordUser user, string key, string value) { }
 }
 ```
 
@@ -166,10 +168,10 @@ public async Task ExecuteAsync(InteractionContext context)
 Subscribe to the `MessageCreated` event:
 
 ```csharp
-bot.Events.MessageCreated += async (sender, message) =>
+DiscordEvents.MessageCreated += (sender, e) =>
 {
-    if (message.Author.IsBot) return;
-    Console.WriteLine($"{message.Author.Username}: {message.Content}");
+    if (e.Author.IsBot) return;
+    Console.WriteLine($"{e.Author.Username}: {e.Content}");
 };
 ```
 
@@ -193,12 +195,12 @@ var options = new DiscordBotOptions
 
 ### How do I detect when a user joins?
 
-Subscribe to `GuildMemberAdded`:
+Subscribe to `MemberJoined`:
 
 ```csharp
-bot.Events.GuildMemberAdded += async (sender, member) =>
+DiscordEvents.MemberJoined += (sender, e) =>
 {
-    Console.WriteLine($"{member.User.Username} joined!");
+    Console.WriteLine($"{e.User.Username} joined!");
 };
 ```
 
@@ -209,9 +211,11 @@ bot.Events.GuildMemberAdded += async (sender, member) =>
 Yes! Subscribe multiple handlers to the same event:
 
 ```csharp
-bot.Events.MessageCreated += LogMessage;
-bot.Events.MessageCreated += CheckSpam;
-bot.Events.MessageCreated += UpdateStats;
+void LogMessage(object? sender, MessageCreateEvent e) => Console.WriteLine(e.Content);
+void CheckSpam(object? sender, MessageCreateEvent e) { /* ... */ }
+
+DiscordEvents.MessageCreated += LogMessage;
+DiscordEvents.MessageCreated += CheckSpam;
 ```
 
 ## Embeds
@@ -224,10 +228,9 @@ Use `EmbedBuilder`:
 var embed = new EmbedBuilder()
     .WithTitle("Title")
     .WithDescription("Description")
-    .WithColor(DiscordColor.Blue)
-    .Build();
+    .WithColor(DiscordColor.Blue);
 
-await channel.SendMessageAsync(embed: embed);
+await channel.SendMessageAsync("", embed);
 ```
 
 ### How many fields can an embed have?
@@ -256,7 +259,7 @@ await channel.SendMessageAsync(embeds: new[] { embed1, embed2, embed3 });
 ### How do I check user permissions?
 
 ```csharp
-if (context.Member.Permissions.HasFlag(PermissionFlags.Administrator))
+if (context.Member?.HasPermission(PermissionFlags.Administrator) == true)
 {
     // User is admin
 }
@@ -264,12 +267,13 @@ if (context.Member.Permissions.HasFlag(PermissionFlags.Administrator))
 
 ### How do I check bot permissions?
 
+Find the bot's member, then check its roles. A member's own `Permissions` value is only filled in for the person using an interaction.
+
 ```csharp
-var botMember = await context.Guild.GetMemberAsync(bot.CurrentUser.Id);
-if (botMember.Permissions.HasFlag(PermissionFlags.BanMembers))
-{
-    // Bot can ban members
-}
+var botMember = await bot.GetMemberAsync(guildId, bot.BotUser!.Id.ToString());
+bool canBan = context.Guild!.Roles!
+    .Where(role => botMember!.HasRole(role.Id))
+    .Any(role => role.HasPermission(PermissionFlags.BanMembers));
 ```
 
 ### How do I give my bot permissions?
@@ -284,55 +288,37 @@ https://discord.com/api/oauth2/authorize?client_id=YOUR_BOT_ID&permissions=PERMI
 
 ### Is SimpleDiscordNet optimized for performance?
 
-Yes! SimpleDiscordNet achieves **30-50% reduction in GC pressure** through:
-- Span<T> and Memory<T> APIs for zero-allocation operations
-- Direct UTF8 JSON serialization/deserialization
-- Optimized WebSocket processing
-- LINQ-free collection operations
-
-See [Performance Optimizations](Performance-Optimizations) for detailed benchmarks.
+Yes. JSON is parsed and written directly as UTF-8, cache lookups by ID are dictionary lookups, and rate limits are tracked per bucket. See [Performance](Performance-Optimizations) for what the library does and what you can do to help.
 
 ### Does SimpleDiscordNet use caching?
 
-Yes, entity caching is enabled by default and optimized with span-based operations for minimal allocations.
+Yes. Guilds, channels, roles, members and users are cached from gateway events. `DiscordContext` reads from that cache.
 
 ### How does source generation improve performance?
 
-Source generation creates optimal code at compile time:
-- Zero reflection overhead
-- Inline helper methods instead of LINQ
-- ~50 fewer allocations per command invocation
-- Faster startup time
+Commands and components are discovered at compile time, so startup needs no reflection.
 
 ### Can I use SimpleDiscordNet with AOT?
 
-Yes! SimpleDiscordNet is fully compatible with Native AOT compilation:
-- Source-generated command handlers
-- Source-generated JSON serialization
-- Zero reflection dependencies
-- All span-based optimizations are AOT-friendly
+Yes. Commands and components use source-generated handlers and JSON uses source-generated metadata. CI publishes and runs a Native AOT smoke test.
+
+The exception is the `object` payloads on auto moderation and scheduled event methods. See [Native AOT](Performance-Optimizations#native-aot).
 
 ### Are there span-based API overloads?
 
-Yes! Many formatting methods have span-based overloads:
+Yes, for the formatting methods such as `Bold`, `Italic`, `Code`, `MentionUser`, `MentionChannel` and `MentionRole`:
 
 ```csharp
-// Traditional (still works)
+ReadOnlySpan<char> userId = "123456789012345678";
 string mention = DiscordFormatting.MentionUser(userId);
-
-// Zero-allocation (for strings < 256 chars)
-ReadOnlySpan<char> userIdSpan = userId.AsSpan();
-string mention = DiscordFormatting.MentionUser(userIdSpan);
 ```
-
-Methods with span overloads: Bold, Italic, Code, MentionUser, MentionChannel, MentionRole, and more.
 
 ## Troubleshooting
 
 ### The bot connects but doesn't respond
 
 1. Check you have the `applications.commands` scope
-2. Verify commands are synced with `SyncCommandsAsync()`
+2. Verify commands are synced with `SyncSlashCommandsAsync()` or `SyncGlobalCommandsAsync()`
 3. Check the bot has permission to respond in the channel
 4. Look for errors in console output
 
@@ -380,18 +366,27 @@ Never commit tokens to Git!
 
 ### How do I handle errors?
 
-Always use try-catch blocks:
+Catch the errors you expect and tell the user what happened. Keep details such as exception messages in your logs:
 
 ```csharp
-try
+[Ephemeral]
+[SlashCommand("kick", "Kick a member")]
+public async Task KickAsync(InteractionContext context, DiscordMember member)
 {
-    await command.ExecuteAsync();
-}
-catch (Exception ex)
-{
-    await context.RespondAsync($"Error: {ex.Message}", ephemeral: true);
+    try
+    {
+        await member.KickAsync();
+        await context.RespondAsync("Done.");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine(ex);
+        await context.RespondAsync("I couldn't kick that member.");
+    }
 }
 ```
+
+Commands are deferred automatically, and Discord takes the visibility of the first reply from the defer. Use `[Ephemeral]` on the command, because an `ephemeral: true` argument on that first reply has no effect.
 
 ### Should I respond ephemerally?
 
@@ -405,8 +400,8 @@ Use ephemeral responses for:
 
 ### Where can I get help?
 
-- Check the [documentation](Home.md)
-- Review [examples](Getting-Started.md)
+- Check the [documentation](Home)
+- Review [examples](Getting-Started)
 - Search existing GitHub issues
 - Create a new GitHub issue
 
@@ -435,27 +430,32 @@ Discord **requires** sharding at 2,500 guilds.
 
 ### How do I enable sharding?
 
-**SingleProcess with Sharding**:
+**One shard per process**:
 ```csharp
-var bot = new DiscordBot.Builder(token, intents)
+var bot = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithIntents(intents)
     .WithSharding(shardId: 0, totalShards: 4)
     .Build();
 ```
 
-**Distributed Mode**:
+**Distributed mode (experimental)**:
 ```csharp
 // Coordinator
-var coordinator = new DiscordBot.Builder(token, intents)
-    .WithDistributedCoordinator("http://+:8080/", isOriginalCoordinator: true)
+var coordinator = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithDistributedCoordinator("http://+:8080/")
     .Build();
 
 // Worker
-var worker = new DiscordBot.Builder(token, intents)
-    .WithDistributedWorker("http://coordinator:8080/", "http://+:8081/", "worker-1")
+var worker = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithIntents(intents)
+    .WithDistributedWorker("http://coordinator:8080/", "http://worker-1:8081/", "worker-1")
     .Build();
 ```
 
-See [Sharding](Sharding.md) for complete guide.
+See [Sharding](Sharding) for complete guide.
 
 ### How do I access shard information in commands?
 
@@ -470,15 +470,12 @@ public async Task InfoAsync(InteractionContext ctx)
 
 ### Can I query data across all shards?
 
-Yes! In distributed mode:
-```csharp
-var allGuilds = await bot.Cache.GetGuildsAsync(); // Queries all workers
-```
+No. Each process caches only its own shards' guilds. Use REST calls such as `bot.GetGuildAsync(guildId)` for data on other shards.
 
 ## Next Steps
 
-- [Getting Started](Getting-Started.md) - Build your first bot
-- [Commands](Commands.md) - Create slash commands
-- [Sharding](Sharding.md) - Scale horizontally with sharding
-- [Events](Events.md) - Handle Discord events
-- [API Reference](API-Reference.md) - Full API documentation
+- [Getting Started](Getting-Started) - Build your first bot
+- [Commands](Commands) - Create slash commands
+- [Sharding](Sharding) - Scale horizontally with sharding
+- [Events](Events) - Handle Discord events
+- [API Reference](API-Reference) - Full API documentation
