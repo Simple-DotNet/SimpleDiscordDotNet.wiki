@@ -1,5 +1,7 @@
 # Hosting Limits
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 The size, connection and rate limits of a [host](Server-Hosting), which ones you can change, and what a client sees when it hits one.
 
 **Before you start:** a host built with `WithServerHosting`. The defaults suit most hosts. Change a limit only when you see a client refused for a reason on this page.

@@ -1,5 +1,7 @@
 # Server Hosting
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Server hosting lets **one real bot serve other bots**. The real bot (the host) holds the Discord token. Other programs (clients) connect to the host as if it were Discord, and each client sees and acts on **one Discord server only**.
 
 **Before you start:**

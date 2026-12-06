@@ -1,5 +1,7 @@
 # Cluster Login Permit
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 How a distributed cluster keeps its workers from logging in to Discord at the same time. There is nothing to set up: it works by itself on every worker.
 
 ## Before you start

@@ -1,5 +1,7 @@
 # Custom Addresses and Proxy
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 By default the bot talks to Discord's own addresses. You can point it somewhere else, such as a proxy, a [host](Server-Hosting) that runs your bot for a customer, or a test server that speaks Discord's API, and you can switch off the system proxy.
 
 **Before you start:** you need the address of the server you want to use, and, if it is `https://` or `wss://` with a certificate no public authority signed, the certificate's fingerprint or file (see [Trusting a certificate](#trusting-a-certificate)). Most bots never need this page.

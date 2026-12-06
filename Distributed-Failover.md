@@ -1,5 +1,7 @@
 # Distributed Failover
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 What a cluster does when a worker or the coordinator goes down, and what that means for the way you lay your machines out. The goal is simple: **a shard never runs on two workers at once**, even when the network breaks.
 
 ## Before you start

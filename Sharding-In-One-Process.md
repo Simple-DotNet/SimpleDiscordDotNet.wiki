@@ -1,5 +1,7 @@
 # Sharding In One Process
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Run all of your bot's shards inside one program on one machine, or start one program per shard. This is the right choice for most bots that have to shard.
 
 ## Before you start

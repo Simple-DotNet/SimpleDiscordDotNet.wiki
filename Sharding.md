@@ -1,5 +1,7 @@
 # Sharding
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Discord splits a big bot's servers over several gateway connections. Each connection is called a **shard**. This page helps you pick a way to run them. The pages it links to have the steps.
 
 ## Before you start

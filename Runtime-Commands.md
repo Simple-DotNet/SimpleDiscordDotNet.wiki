@@ -1,5 +1,7 @@
 # Runtime Commands
 
+> **Advanced tool.** Any bot can use this, but most don't need it. If you are just starting, see [Getting Started](Getting-Started) and [Choosing Your Setup](Choosing-Your-Setup).
+
 Attribute commands are fixed when you build your project. Runtime commands are the other kind: you create them with code while the bot runs. Use them when the commands depend on data (a server's own custom commands from a database), or come from a plugin system.
 
 ## Before you start

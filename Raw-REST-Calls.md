@@ -1,5 +1,7 @@
 # Raw REST Calls
 
+> **Advanced tool.** Any bot can use this, but most don't need it. If you are just starting, see [Getting Started](Getting-Started) and [Choosing Your Setup](Choosing-Your-Setup).
+
 Call any Discord REST route yourself, with the library's rate limiting and retries, and get Discord's answer exactly as it came.
 
 ## Before you start

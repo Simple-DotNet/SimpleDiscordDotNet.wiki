@@ -1,5 +1,7 @@
 # Hosting Encryption and Certificates
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 How the traffic between a [host](Server-Hosting) and its clients is protected: `https://` with a certificate (a public one, a self-signed one the host makes, or a file), or this library's own encryption over plain `http://`.
 
 **Before you start:** a host built with `WithServerHosting` (see [Server Hosting](Server-Hosting)). Client keys and bot events travel over this connection, so don't leave it unprotected on a network you don't control.

@@ -1,5 +1,7 @@
 # Owner Events
 
+> **Advanced tool.** Any bot can use this, but most don't need it. If you are just starting, see [Getting Started](Getting-Started) and [Choosing Your Setup](Choosing-Your-Setup).
+
 Owner events are attributes for things that only the app that owns the bot should see: raw gateway events, shards connecting and disconnecting, login limits, statistics warnings, traffic stages and message queue stops. Like `[OnMessageCreated]` they are one line on a method, but they only run for your own code.
 
 ## Before you start

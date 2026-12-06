@@ -1,5 +1,7 @@
 # What Hosted Clients Can Do
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 What a client of a [host](Server-Hosting) may call, how its commands and buttons work, who it is told owns the application, and how it uses emojis.
 
 **Before you start:** a host with at least one client (see [Hosting Clients](Hosting-Clients)).

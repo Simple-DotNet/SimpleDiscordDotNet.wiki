@@ -1,5 +1,7 @@
 # Traffic Control
 
+> **Advanced tool.** Any bot can use this, but most don't need it. If you are just starting, see [Getting Started](Getting-Started) and [Choosing Your Setup](Choosing-Your-Setup).
+
 Share Discord's request limits fairly between servers, and slow down a server that uses far more than its share.
 
 ## Before you start

@@ -1,5 +1,7 @@
 # Hosting Clients
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 How to add, list and remove the clients of a [host](Server-Hosting), how a client connects, and how your own code can watch one server.
 
 **Before you start:** a bot built with `WithServerHosting` (see [Server Hosting](Server-Hosting)). Then `bot.Hosting` is the host. It is `null` when hosting is not turned on, so the samples write `bot.Hosting!`.

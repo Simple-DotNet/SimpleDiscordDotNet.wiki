@@ -1,5 +1,7 @@
 # Sharding Troubleshooting
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Log lines you may see when you shard, what they mean, and what to do. The text of each line below is what the library writes (the parts that change, such as names and numbers, are shown as words).
 
 ## Before you start

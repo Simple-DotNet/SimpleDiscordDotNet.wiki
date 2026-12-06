@@ -6,15 +6,18 @@
 - [Installation](Installation)
 - [Getting Started](Getting-Started)
 - [Beginner's Guide](Beginners-Guide)
+- [Choosing Your Setup](Choosing-Your-Setup)
 - [Examples](Examples)
 - [Feature Examples](Feature-Examples)
 - [FAQ](FAQ)
 
+---
+## Building your bot
+*Everything a normal bot needs.*
+
 **Setup**
 - [Configuration](Configuration)
 - [Bot Options](Bot-Options-Reference)
-- [Bot Options: Advanced](Bot-Options-Reference-Advanced)
-- [Custom Addresses and Proxy](Custom-Addresses-and-Proxy)
 - [Application Info](Application-Info)
 
 **Commands**
@@ -31,8 +34,6 @@
 - [Checks and Cooldowns](Command-Checks-and-Cooldowns)
 - [Permissions](Permissions)
 - [Command Registration](Command-Registration)
-- [Runtime Commands](Runtime-Commands)
-- [Owner Events](Owner-Events)
 
 **Components**
 - [Components](Components)
@@ -55,7 +56,6 @@
 - [Messages](Entity-Messages)
 - [Cache and Preload](Entity-Cache-and-Preload)
 - [Live Collections](Live-Collections)
-- [Server Index](Server-Index)
 
 **Events**
 - [Events](Events)
@@ -67,15 +67,34 @@
 - [Audit Logs](Audit-Logs)
 - [Moderation Bot Example](Moderation-Bot-Example)
 
-**Rate limits and load**
+**Rate limits**
 - [Rate Limit Monitoring](Rate-Limit-Monitoring)
 - [Rate Limit Examples](Rate-Limit-Examples)
-- [Traffic Control](Traffic-Control)
-- [Statistics](Statistics)
-- [Raw REST Calls](Raw-REST-Calls)
 - [Performance](Performance-Optimizations)
 
-**Sharding**
+**Build errors**
+- [Generator Errors](Generator-Errors)
+- [Commands](Generator-Errors-Commands)
+- [Options](Generator-Errors-Options)
+- [Components and Modals](Generator-Errors-Components-and-Modals)
+- [Checks and Events](Generator-Errors-Checks-and-Events)
+
+---
+## Advanced tools
+*Any bot can use these, but most don't need them.*
+
+- [Command Registration: Advanced](Command-Registration-Advanced)
+- [Runtime Commands](Runtime-Commands)
+- [Owner Events](Owner-Events)
+- [Raw REST Calls](Raw-REST-Calls)
+- [Traffic Control](Traffic-Control)
+- [Statistics](Statistics)
+- [Server Index](Server-Index)
+
+---
+## Big bots: sharding
+*Only for bots in 2,500 servers or more, or spread over several machines.*
+
 - [Sharding](Sharding)
 - [In One Process](Sharding-In-One-Process)
 - [Distributed Sharding](Distributed-Sharding)
@@ -85,22 +104,21 @@
 - [Shard Info and Shared Data](Shard-Info-and-Shared-Data)
 - [Troubleshooting](Sharding-Troubleshooting)
 
-**Raw mode and hosting**
-- [Raw Mode](Raw-Mode)
+---
+## Hosting and raw mode
+*Only for one bot serving other bots, proxies and bridges.*
+
 - [Server Hosting](Server-Hosting)
 - [Hosting Clients](Hosting-Clients)
 - [What Clients Can Do](Hosting-What-Clients-Can-Do)
 - [Encryption and Certificates](Hosting-Encryption-and-Certificates)
 - [Hosting Limits](Hosting-Limits)
+- [Raw Mode](Raw-Mode)
+- [Custom Addresses and Proxy](Custom-Addresses-and-Proxy)
+- [Bot Options: Advanced](Bot-Options-Reference-Advanced)
 
-**Build errors**
-- [Generator Errors](Generator-Errors)
-- [Commands](Generator-Errors-Commands)
-- [Options](Generator-Errors-Options)
-- [Components and Modals](Generator-Errors-Components-and-Modals)
-- [Checks and Events](Generator-Errors-Checks-and-Events)
-
-**API reference**
+---
+## API reference
 - [API Reference](API-Reference)
 - [Bot Setup](API-Bot-Setup) · [DiscordBot](API-DiscordBot) · [Utilities](API-Utilities)
 - [Command Attributes](API-Command-Attributes) · [Component Handlers](API-Component-Handlers) · [Commands Runtime](API-Commands-Runtime) · [Generated](API-Commands-Generated) · [Interaction Models](API-Interaction-Models)

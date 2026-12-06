@@ -1,5 +1,7 @@
 # Shard Info And Shared Data
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Find out which shards your bot runs, which shard a server is on, and how a command can see its own shard. The bot's owner sees everything. Command code sees only what the owner chooses to share.
 
 ## Before you start

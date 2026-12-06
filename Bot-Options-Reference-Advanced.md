@@ -1,5 +1,7 @@
 # Bot Options Reference: Advanced
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 The settings for sharding, custom addresses, raw mode and hosting, as a builder method and as a `DiscordBotOptions` property, with defaults. The everyday settings are in [Bot Options Reference](Bot-Options-Reference).
 
 **Before you start:** these settings are for bots that run many shards, sit behind a proxy, forward events, or host other bots. A small bot doesn't need any of them.

@@ -1,5 +1,7 @@
 # Statistics
 
+> **Advanced tool.** Any bot can use this, but most don't need it. If you are just starting, see [Getting Started](Getting-Started) and [Choosing Your Setup](Choosing-Your-Setup).
+
 Figures about the bot while it runs: events per second, REST calls, 429s, how fast it answers commands, and how many logins it has left today.
 
 ## Before you start

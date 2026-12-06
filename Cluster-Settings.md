@@ -1,5 +1,7 @@
 # Cluster Settings
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 The settings of a distributed cluster: the minimum cluster size, a worker's shard limit, and the fixed timings the cluster runs on, including the 50 second startup wait.
 
 ## Before you start

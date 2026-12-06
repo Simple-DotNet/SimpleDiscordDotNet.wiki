@@ -1,5 +1,7 @@
 # Distributed Sharding
 
+> **For big bots only.** You need this when your bot is in 2,500 servers or more, or runs on several machines. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Run your shards on several machines. One program, the **coordinator**, hands the shards out. The other programs, the **workers**, run them. This mode is **experimental**.
 
 ## Before you start

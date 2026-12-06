@@ -1,5 +1,7 @@
 # Server Index
 
+> **Advanced tool.** Any bot can use this, but most don't need it. If you are just starting, see [Getting Started](Getting-Started) and [Choosing Your Setup](Choosing-Your-Setup).
+
 Find a server by its ID, its name or a label you gave it, without loading the whole cache.
 
 ## Before you start

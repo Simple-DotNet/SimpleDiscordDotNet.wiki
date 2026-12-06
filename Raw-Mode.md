@@ -1,5 +1,7 @@
 # Raw Mode
 
+> **For hosting and special setups only.** You need this when one bot serves other bots, or your program passes Discord's events on. A normal bot needs none of it: see [Choosing Your Setup](Choosing-Your-Setup).
+
 Raw mode is for a bot that **passes Discord's events on** instead of handling them: a proxy, a logger, a bridge to another program. The bot gives you every event exactly as Discord sent it, and keeps no cache of servers, channels or members.
 
 **Before you start:**
