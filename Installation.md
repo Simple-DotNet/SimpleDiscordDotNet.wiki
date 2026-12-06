@@ -1,14 +1,37 @@
 # Installation
 
-This guide covers installing SimpleDiscordNet in your .NET project.
+Add SimpleDiscordDotNet to a .NET project.
 
-## Table of Contents
-- [Prerequisites](#prerequisites)
-- [NuGet Installation (Recommended)](#nuget-installation-recommended)
-- [Source Reference (Advanced)](#source-reference-advanced)
-- [Verifying Installation](#verifying-installation)
+## Before you start
 
----
+- The .NET 10 SDK (the library targets `net10.0`).
+- A project to add it to. A new console project is enough: `dotnet new console -n MyDiscordBot`.
+
+## A simple example: the command line
+
+```bash
+dotnet add package SimpleDiscordDotNet
+```
+
+That is all. The package holds the library and the source generator that finds your commands.
+
+## A medium example: edit the project file by hand
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SimpleDiscordDotNet" Version="1.12.0" />
+  </ItemGroup>
+</Project>
+```
+
+The library has no other package dependencies, so nothing else is added to your project. It is marked as Native AOT and trim compatible (see [Performance](Performance-Optimizations#native-aot)).
 
 ## Prerequisites
 
@@ -16,7 +39,7 @@ Before installing SimpleDiscordNet, ensure you have:
 
 - **.NET SDK 10.0 or newer** - [Download here](https://dotnet.microsoft.com/download/dotnet/10.0)
 - **C# 14** (included with .NET 10 SDK)
-- **Discord Bot Token** - [Create a bot](https://discord.com/developers/applications)
+- **A Discord bot token** - see [Getting Started](Getting-Started#1-create-the-bot-in-discord)
 
 ### Checking Your .NET Version
 
@@ -126,7 +149,6 @@ Create a test file:
 ```csharp
 using SimpleDiscordNet;
 using SimpleDiscordNet.Commands;
-using SimpleDiscordNet.Primitives;
 
 Console.WriteLine("SimpleDiscordNet is installed!");
 ```
@@ -159,8 +181,9 @@ YourBotProject/
 Now that SimpleDiscordNet is installed:
 
 1. **[Create your first bot](Getting-Started)** - Follow the getting started guide
-2. **[Configure Discord Application](Getting-Started#setting-up-your-discord-bot)** - Get your bot token and intents
+2. **[Configure the Discord application](Getting-Started#1-create-the-bot-in-discord)** - Get your bot token and intents
 3. **[Write slash commands](Commands)** - Add functionality to your bot
+4. **[Changelog 1.12.0](Changelog-1.12.0)** - What changed, if you upgrade
 
 ---
 
@@ -200,11 +223,11 @@ If you get version conflicts:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SimpleDiscordDotNet" Version="1.11.0" />
+  <PackageReference Include="SimpleDiscordDotNet" Version="1.12.0" />
 </ItemGroup>
 ```
 
-Specify an explicit version number.
+Specify an explicit version number. If you upgrade from an earlier version, read [Changelog 1.12.0](Changelog-1.12.0) first.
 
 ---
 

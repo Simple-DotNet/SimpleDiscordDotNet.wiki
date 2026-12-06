@@ -1,363 +1,170 @@
 # Getting Started
 
-This guide will help you create your first Discord bot with SimpleDiscordNet in just a few minutes.
+Make a Discord bot with a working slash command in a few minutes.
 
-## Table of Contents
-- [Prerequisites](#prerequisites)
-- [Setting Up Your Discord Bot](#setting-up-your-discord-bot)
-- [Creating Your Bot Project](#creating-your-bot-project)
-- [Writing Your First Command](#writing-your-first-command)
-- [Running Your Bot](#running-your-bot)
-- [Adding More Features](#adding-more-features)
-- [Next Steps](#next-steps)
+## Before you start
 
----
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and a code editor (Visual Studio, VS Code or Rider).
+- A Discord account and a server where you can add a bot.
+- The library has no other dependencies: you add one NuGet package.
 
-## Prerequisites
+## 1. Create the bot in Discord
 
-Before you begin:
+Discord changes its website now and then, so if a button has moved, look for the same name nearby.
 
-1. **.NET 10 SDK** installed - [Download](https://dotnet.microsoft.com/download/dotnet/10.0)
-2. **Discord Account** - [Sign up](https://discord.com)
-3. **Code Editor** - Visual Studio, VS Code, or Rider
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and choose **New Application**. Give it a name.
+2. Open **Bot** in the sidebar. Under **Token**, choose **Reset Token** and copy it. **Keep the token secret.** Anyone who has it controls your bot. Never put it in a file you commit.
+3. Under **Privileged Gateway Intents**, leave everything off for now. Slash commands need none. You turn on **Server Members** only when you use member events, and **Message Content** only when you read message text. See [Events](Events#required-intents).
+4. Open **OAuth2**, then **URL Generator**. Select the scopes `bot` and `applications.commands`, and the permissions your bot needs (for example Send Messages). Open the address it makes and add the bot to your server.
 
----
-
-## Setting Up Your Discord Bot
-
-### 1. Create a Discord Application
-
-1. Go to the [Discord Developer Portal](https://discord.com/developers/applications)
-2. Click **New Application**
-3. Give your application a name (e.g., "My First Bot")
-4. Click **Create**
-
-### 2. Create a Bot User
-
-1. In your application, click **Bot** in the left sidebar
-2. Click **Add Bot** → **Yes, do it!**
-3. Under **Token**, click **Reset Token** → **Copy**
-   - **⚠️ Keep this token secret!** Never commit it to version control
-
-### 3. Enable Intents
-
-Scroll down to **Privileged Gateway Intents** and enable:
-
-- ✅ **Presence Intent** (optional)
-- ✅ **Server Members Intent** (required for member operations)
-- ✅ **Message Content Intent** (NOT required for slash commands)
-
-For now, enable **Server Members Intent**.
-
-### 4. Invite Your Bot to a Server
-
-1. Click **OAuth2** → **URL Generator** in the left sidebar
-2. Under **Scopes**, select:
-   - ✅ `bot`
-   - ✅ `applications.commands`
-3. Under **Bot Permissions**, select:
-   - ✅ `Send Messages`
-   - ✅ `Use Slash Commands`
-   - ✅ Add any other permissions you need
-4. Copy the generated URL and open it in your browser
-5. Select a server and click **Authorize**
-
-### 5. Get Your Guild ID (for Development)
-
-1. In Discord, enable **Developer Mode** (User Settings → Advanced → Developer Mode)
-2. Right-click your server → **Copy Server ID**
-3. Save this ID - you'll need it for development mode
-
----
-
-## Creating Your Bot Project
-
-### 1. Create a New Console Project
+## 2. Create the project
 
 ```bash
 dotnet new console -n MyDiscordBot
 cd MyDiscordBot
-```
-
-### 2. Install SimpleDiscordNet
-
-```bash
 dotnet add package SimpleDiscordDotNet
 ```
 
-### 3. Create a Configuration File
+See [Installation](Installation) for other ways to install and the target frameworks.
 
-Create `appsettings.json` (optional, for storing config):
-
-```json
-{
-  "Discord": {
-    "Token": "YOUR_BOT_TOKEN_HERE",
-    "DevelopmentGuild": "YOUR_GUILD_ID_HERE"
-  }
-}
-```
-
-**Important:** Add `appsettings.json` to `.gitignore`!
-
-```
-appsettings.json
-appsettings.*.json
-```
-
-Better yet, use **environment variables**:
-
-```bash
-# Windows PowerShell
-$env:DISCORD_TOKEN="your_token_here"
-
-# Windows CMD
-set DISCORD_TOKEN=your_token_here
-
-# Linux/Mac
-export DISCORD_TOKEN="your_token_here"
-```
-
----
-
-## Writing Your First Command
-
-### 1. Create a Commands File
-
-Create `Commands/BasicCommands.cs`:
-
-```csharp
-using SimpleDiscordNet.Commands;
-
-namespace MyDiscordBot.Commands;
-
-public sealed class BasicCommands
-{
-    [Ephemeral]
-    [SlashCommand("hello", "Say hello to the bot")]
-    public async Task HelloAsync(InteractionContext ctx)
-    {
-        await ctx.RespondAsync("Hello! 👋");
-    }
-
-    [SlashCommand("ping", "Check if the bot is responding")]
-    public async Task PingAsync(InteractionContext ctx)
-    {
-        await ctx.RespondAsync("Pong! 🏓");
-    }
-}
-```
-
-**Notes:**
-- Command names must be lowercase
-- `[Ephemeral]` makes the handler's replies visible only to the user
-- No need to register commands manually - the source generator handles it!
-- **🆕 v1.10.9**: Add file attachments with `fileName` and `fileData` parameters — the SDK auto-defers for you
-
-### 2. Set Up Your Bot
-
-Edit `Program.cs`:
-
-```csharp
-using SimpleDiscordNet;
-using SimpleDiscordNet.Events;
-using SimpleDiscordNet.Primitives;
-
-// Load token from token.txt file in the same directory as the executable
-var token = File.ReadAllText("token.txt").Trim();
-if (string.IsNullOrEmpty(token))
-    throw new Exception("token.txt is empty or not found!");
-
-var devGuildId = Environment.GetEnvironmentVariable("DEV_GUILD_ID")
-    ?? throw new Exception("DEV_GUILD_ID environment variable not set!");
-
-// Build the bot
-var bot = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMembers)
-    .WithDevelopmentMode(true)  // Commands sync instantly to dev guild
-    .WithDevelopmentGuild(devGuildId)
-    .Build();
-
-// Subscribe to events
-DiscordEvents.Log += (_, msg) => Console.WriteLine($"[{msg.Level}] {msg.Message}");
-DiscordEvents.Connected += (_, _) => Console.WriteLine("✅ Bot connected!");
-DiscordEvents.Error += (_, ex) => Console.WriteLine($"❌ Error: {ex.Message}");
-
-// Start the bot
-Console.WriteLine("Starting bot...");
-await bot.StartAsync();
-
-// Keep the bot running
-Console.WriteLine("Bot is running. Press Ctrl+C to stop.");
-var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
-
-try
-{
-    await Task.Delay(Timeout.Infinite, cts.Token);
-}
-catch (OperationCanceledException)
-{
-    Console.WriteLine("Shutting down...");
-}
-
-await bot.StopAsync();
-Console.WriteLine("Bot stopped.");
-```
-
----
-
-## Running Your Bot
-
-### 1. Set Environment Variables
+Put the token in an environment variable, so it never appears in your code:
 
 ```bash
 # Windows PowerShell
 $env:DISCORD_TOKEN="your_bot_token_here"
-$env:DEV_GUILD_ID="your_guild_id_here"
 
-# Linux/Mac
+# Windows CMD
+set DISCORD_TOKEN=your_bot_token_here
+
+# Linux or macOS
 export DISCORD_TOKEN="your_bot_token_here"
-export DEV_GUILD_ID="your_guild_id_here"
 ```
 
-### 2. Run Your Bot
+## 3. A simple example: one command
 
-```bash
-dotnet run
-```
-
-You should see:
-
-```
-Starting bot...
-[Information] Bot connected!
-✅ Bot connected!
-Bot is running. Press Ctrl+C to stop.
-```
-
-### 3. Test Your Commands
-
-In your Discord server, type:
-
-```
-/hello
-/ping
-```
-
-Your bot should respond!
-
-**Troubleshooting:**
-- Commands not showing? Wait a few seconds and refresh Discord (Ctrl+R)
-- In development mode, commands sync instantly to your dev guild
-- Check the console for any errors
-
----
-
-## Adding More Features
-
-### Command with Parameters
+Create `BasicCommands.cs`:
 
 ```csharp
-[SlashCommand("greet", "Greet someone")]
-public async Task GreetAsync(InteractionContext ctx, string name)
-{
-    await ctx.RespondAsync($"Hello, {name}! 👋");
-}
-```
+using SimpleDiscordNet.Commands;
 
-### Command Groups
+namespace MyDiscordBot;
 
-```csharp
-[SlashCommandGroup("admin", "Admin commands")]
-public sealed class AdminCommands
+public sealed class BasicCommands
 {
-    [SlashCommand("announce", "Make an announcement")]
-    public async Task AnnounceAsync(InteractionContext ctx, string message)
+    [SlashCommand("ping", "Check if the bot is responding")]
+    public async Task PingAsync(InteractionContext ctx)
     {
-        await ctx.RespondAsync($"📢 Announcement: {message}");
+        await ctx.RespondAsync("Pong!");
+    }
+
+    [Ephemeral]
+    [SlashCommand("hello", "Say hello (only you see the reply)")]
+    public async Task HelloAsync(InteractionContext ctx)
+    {
+        await ctx.RespondAsync("Hello!");
     }
 }
 ```
 
-Usage: `/admin announce Hello everyone!`
-
-### Rich Embeds
+Replace `Program.cs` with:
 
 ```csharp
-using SimpleDiscordNet.Primitives;
+using SimpleDiscordNet;
+using SimpleDiscordNet.Commands;
+using SimpleDiscordNet.Events;
 
-[SlashCommand("info", "Show bot info")]
-public async Task InfoAsync(InteractionContext ctx)
+string token = Environment.GetEnvironmentVariable("DISCORD_TOKEN")
+    ?? throw new InvalidOperationException("Set the DISCORD_TOKEN environment variable first.");
+
+await using DiscordBot bot = DiscordBot.NewBuilder()
+    .WithToken(token)
+    .WithIntents(DiscordIntents.Guilds)
+    .WithCommandRegistration(CommandRegistration.PerServer) // commands show up at once
+    .Build();
+
+DiscordEvents.Log += (_, msg) => Console.WriteLine($"[{msg.Level}] {msg.Message}");
+DiscordEvents.Error += (_, ex) => Console.WriteLine($"Error: {ex.Message}");
+
+await bot.StartAsync();
+Console.WriteLine("Bot is running. Press Ctrl+C to stop.");
+
+using CancellationTokenSource stop = new();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+
+try { await Task.Delay(Timeout.Infinite, stop.Token); }
+catch (OperationCanceledException) { }
+
+Console.WriteLine("Shutting down...");
+```
+
+Run it with `dotnet run`, then type `/ping` and `/hello` in your server.
+
+What to notice:
+
+- You never register commands. The source generator finds every `[SlashCommand]` while you build.
+- Command names must be lowercase, 1 to 32 characters, with letters, numbers, `-` and `_` only. The build tells you if a name breaks the rule.
+- `[Ephemeral]` makes the reply visible only to the person who ran the command.
+- If your command takes longer than a moment, the library answers Discord for you ("thinking...") and sends your reply when it is ready (auto-defer). See [Auto Defer and Responses](Auto-Defer-and-Responses).
+- `await using` stops the bot cleanly when the program ends.
+
+### Why `PerServer`?
+
+By default (`CommandRegistration.Global`) the bot sends one list of commands for every server, and Discord can take up to an hour to show a change. `PerServer` gives each server its own list, which shows at once. It is the better choice while you are building. See [Command Registration](Command-Registration).
+
+## 4. A medium example: options, a group and an embed
+
+```csharp
+using SimpleDiscordNet;
+using SimpleDiscordNet.Commands;
+
+namespace MyDiscordBot;
+
+[SlashCommandGroup("fun", "Fun commands")]
+public sealed class FunCommands
 {
-    var embed = new EmbedBuilder()
-        .WithTitle("Bot Information")
-        .WithDescription("A simple bot built with SimpleDiscordNet!")
-        .WithColor(DiscordColor.Blue)
-        .AddField("Version", "1.0.0", inline: true)
-        .AddField("Library", "SimpleDiscordNet", inline: true);
+    // /fun greet name:Sam
+    [SlashCommand("greet", "Greet someone")]
+    public async Task GreetAsync(
+        InteractionContext ctx,
+        [CommandOption("name", "Who to greet")] string name)
+    {
+        await ctx.RespondAsync($"Hello, {name}!");
+    }
 
-    await ctx.RespondAsync(embed: embed);
+    // /fun info
+    [SlashCommand("info", "Show bot info")]
+    public async Task InfoAsync(InteractionContext ctx)
+    {
+        EmbedBuilder embed = new EmbedBuilder()
+            .WithTitle("Bot Information")
+            .WithDescription("A simple bot built with SimpleDiscordDotNet.")
+            .WithColor(DiscordColor.Blurple)
+            .AddField("Library", "SimpleDiscordDotNet", inline: true);
+
+        await ctx.RespondAsync(embed: embed);
+    }
 }
 ```
 
----
+More on options: [Command Options](Command-Options). More on embeds: [Embeds](Embeds).
 
-## Next Steps
+## Troubleshooting
 
-Congratulations! You've created your first Discord bot. Here's what to explore next:
+| Problem | What to check |
+|---------|---------------|
+| `/ping` does not appear | Did you add the bot with the `applications.commands` scope? With the default `Global` registration, a change can take up to an hour; use `PerServer`. Refresh Discord with Ctrl+R |
+| The bot does not connect | The token is wrong or empty. Read the console: `DiscordEvents.Log` and `DiscordEvents.Error` print why |
+| "Disallowed intents" close code (4014) | You asked for an intent that is not turned on in the Developer Portal (Presence, Server Members or Message Content) |
+| The bot can't do something | The bot lacks a permission in the server or channel, or its role is below the role it changes |
+| A command in a DM does nothing | Commands only work in servers unless marked `[Global(AllowDMs = true)]` |
 
-### Learn More Features
-- **[Feature Examples](Feature-Examples)** - A simple and a realistic example of every feature
-- **[Commands](Commands)** - Advanced command features
-- **[Components](Components)** - Interactive buttons and forms
-- **[Embeds](Embeds)** - Rich message formatting
-- **[Events](Events)** - Respond to Discord events
+More answers are in the [FAQ](FAQ).
 
-### Add Bot Features
-- **[Permissions](Permissions)** - Manage server roles
-- **[Moderation](Moderation)** - Kick, ban, and moderate members
-- **[Entities](Entities)** - Access server data from anywhere with `DiscordContext`
+## Next steps
 
-### Advanced Topics
-- **[Dependency Injection](Configuration#dependency-injection)** - Use DI containers
-- **[Native AOT](Performance-Optimizations#native-aot)** - Native AOT compilation
-- **[Examples](Examples)** - Complete bot examples
-
----
-
-## Common Issues
-
-### Commands Not Showing
-
-**Problem:** `/hello` doesn't appear in Discord
-
-**Solutions:**
-1. Refresh Discord (Ctrl+R or Cmd+R)
-2. Wait 5-10 seconds for sync to complete
-3. Verify bot has `applications.commands` scope
-4. Check console for sync errors
-
-### Bot Not Connecting
-
-**Problem:** Bot doesn't connect or immediately disconnects
-
-**Solutions:**
-1. Verify token is correct
-2. Check intents are enabled in Developer Portal
-3. Ensure token environment variable is set
-4. Check console for error messages
-
-### Permission Denied
-
-**Problem:** Bot can't perform actions
-
-**Solutions:**
-1. Check bot has required permissions in server
-2. Verify bot's role is high enough in role hierarchy
-3. Check channel-specific permissions
-
----
-
-**Need more help?** Check the [FAQ](FAQ) or [open an issue](https://github.com/Simple-DotNet/SimpleDiscordDotNet/issues).
+- [Beginners Guide](Beginners-Guide) explains how the pieces fit together
+- [Commands](Commands) and [Slash Commands](Slash-Commands) for everything a command can do
+- [Components](Components) for buttons and menus
+- [Embeds](Embeds), [Events](Events), [Moderation](Moderation) and [Entities](Entities)
+- [Examples](Examples) for complete small bots
+- [Configuration](Configuration) for dependency injection and settings

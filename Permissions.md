@@ -1,513 +1,219 @@
 # Command Permissions
 
-**🆕 v1.8.0** - SimpleDiscordDotNet includes a powerful dual-layer permission system for controlling who can use your slash commands.
+Who may use a command? SimpleDiscordNet gives you two layers that work together:
 
-## Overview
+1. **Discord permissions** with `[RequirePermissions]`: the member needs a Discord permission such as Ban Members. Discord also hides the command from people without it.
+2. **Your own rules** with `bot.Permissions`: code you register while the bot runs, for each server, that says yes or no.
 
-The permission system has two independent layers:
+For role names, cooldowns, owner-only and named lists of users or servers, see [Command Checks and Cooldowns](Command-Checks-and-Cooldowns). This page is about the two layers above.
 
-1. **Discord-Level Default Permissions** (Compile-time)
-   - Uses `[RequirePermissions]` attribute
-   - Sets `default_member_permissions` in Discord API
-   - Discord enforces visibility before users see the command
-   - Static, set once during command registration
+## Before you start
 
-2. **Runtime Custom Permissions** (Per-Guild)
-   - Uses `bot.Permissions` API
-   - Custom rules registered at runtime
-   - Checked by framework before command execution
-   - Dynamic, can be changed per-guild without redeploying
+- A [slash command](Slash-Commands) to protect.
+- For layer 2, a started bot, so you have a `bot` to call `bot.Permissions` on.
 
-## Discord-Level Default Permissions
-
-### Basic Usage
-
-Use the `[RequirePermissions]` attribute to restrict commands based on Discord permissions:
+## Layer 1: `[RequirePermissions]`
 
 ```csharp
 using SimpleDiscordNet.Commands;
 using SimpleDiscordNet.Primitives;
 
-public sealed class ModerationCommands
+public class ModerationCommands
 {
-    // Only visible to users with BanMembers permission
+    // Only members with Ban Members see and can use this
     [RequirePermissions(PermissionFlags.BanMembers)]
-    [SlashCommand("ban", "Ban a user from the server")]
-    public async Task BanCommand(InteractionContext ctx, DiscordUser user, string? reason = null)
+    [SlashCommand("ban", "Ban a user")]
+    public async Task BanAsync(InteractionContext ctx, DiscordUser user)
     {
         await ctx.RespondAsync($"Banning {user.Username}...");
-        // Implementation...
     }
 
-    // Requires multiple permissions (bitwise OR)
+    // Combine permissions with |: the member needs ALL of them
     [RequirePermissions(PermissionFlags.KickMembers | PermissionFlags.ManageMessages)]
-    [SlashCommand("kick", "Kick a user from the server")]
-    public async Task KickCommand(InteractionContext ctx, DiscordUser user)
+    [SlashCommand("kick", "Kick a user")]
+    public async Task KickAsync(InteractionContext ctx, DiscordUser user)
     {
         await ctx.RespondAsync($"Kicking {user.Username}...");
     }
 
-    // Administrator-only command
+    // Administrators only
     [RequirePermissions(PermissionFlags.Administrator)]
-    [SlashCommand("config", "Configure bot settings")]
-    public async Task ConfigCommand(InteractionContext ctx)
+    [SlashCommand("config", "Configure the bot")]
+    public async Task ConfigAsync(InteractionContext ctx)
     {
-        await ctx.RespondAsync("Opening configuration panel...");
+        await ctx.RespondAsync("Opening settings...");
     }
 }
 ```
 
-### How It Works
+It does two things:
 
-When you use `[RequirePermissions]`, the framework:
-1. Reads the attribute during code generation
-2. Sets the `default_member_permissions` field in the Discord API
-3. Discord automatically hides the command from users without the required permissions
+- **Discord hides the command.** The attribute sets the command's default permissions, so people without them don't see it in the list. A server's admins can change this in the server's settings (Integrations).
+- **The bot checks again when the command runs.** It reads the member's permissions that Discord sends with the interaction. Someone without them gets a private message naming what is missing, and the handler doesn't run. Administrators pass. In DMs there are no member permissions, so it passes there.
 
-**Note:** Server administrators can override these defaults through Discord's server settings.
+It also works on [context menus](Context-Menus), buttons, select menus, modals and [autocomplete](Autocomplete). Those have nothing for Discord to hide, so the check is all there is, and it applies to **the person who clicks**, not the one who sent the message. On a method that isn't an interaction handler (an event or error handler) it is error SDN032.
 
-### Available Permission Flags
+### Permissions in a group
 
-All Discord permission flags from `PermissionFlags` enum are supported:
+Discord has one permission setting for a whole command group, so for a `[SlashCommandGroup]` the group gets the permissions that **every** subcommand asks for. A subcommand with no `[RequirePermissions]`, or subcommands with nothing in common, leave the group visible to everyone. Each subcommand's own permissions are still checked when it runs.
 
 ```csharp
-PermissionFlags.Administrator
-PermissionFlags.ManageChannels
-PermissionFlags.ManageGuild
-PermissionFlags.ManageMessages
-PermissionFlags.ManageRoles
-PermissionFlags.ManageWebhooks
-PermissionFlags.KickMembers
-PermissionFlags.BanMembers
-PermissionFlags.ViewAuditLog
-PermissionFlags.SendMessages
-PermissionFlags.MentionEveryone
-// ... and more (see API Reference)
-```
-
-**Combine multiple permissions:**
-```csharp
-[RequirePermissions(PermissionFlags.ManageChannels | PermissionFlags.ManageRoles)]
-```
-
-## Runtime Custom Permissions
-
-### Basic Usage
-
-Register custom permission rules at runtime that are evaluated before command execution:
-
-```csharp
-var bot = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithIntents(DiscordIntents.Guilds)
-    .Build();
-
-await bot.StartAsync();
-
-// Only users with the moderator role can use the ban command in this guild.
-// ctx.Member.Roles holds role IDs.
-ulong moderatorRoleId = 987654321;
-
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
-    ctx.Member?.HasRole(moderatorRoleId) ?? false);
-```
-
-### Advanced Examples
-
-#### Multiple Roles (OR Logic)
-
-```csharp
-// Users with the admin OR senior moderator role can use the command
-ulong adminRoleId = 111111111;
-ulong seniorModRoleId = 222222222;
-
-bot.Permissions.RegisterGuildRule("123456789", "kick", ctx =>
-    ctx.Member is { } member && (member.HasRole(adminRoleId) || member.HasRole(seniorModRoleId)));
-```
-
-#### User Allowlist
-
-Restrict to specific users:
-
-```csharp
-var allowedUsers = new HashSet<ulong> { 111111111, 222222222, 333333333 };
-
-bot.Permissions.RegisterGuildRule("123456789", "admin", ctx =>
-    allowedUsers.Contains(ctx.UserId));
-```
-
-#### Complex Logic
-
-Combine multiple conditions:
-
-```csharp
-bot.Permissions.RegisterGuildRule("123456789", "ban", ctx =>
+[SlashCommandGroup("mod", "Moderation")]
+public class ModGroup
 {
-    // Must have moderator role AND account older than 30 days
-    bool hasModerator = ctx.Member?.HasRole(moderatorRoleId) ?? false;
-    bool accountOldEnough = (DateTimeOffset.UtcNow - ctx.User!.CreatedAt).TotalDays >= 30;
-    return hasModerator && accountOldEnough;
-});
-```
+    [RequirePermissions(PermissionFlags.BanMembers)]
+    [SlashCommand("ban", "Ban a user")]
+    public string Ban(DiscordUser user) => $"Banned {user.Username}";
 
-#### Time-Based Restrictions
-
-```csharp
-bot.Permissions.RegisterGuildRule("123456789", "nightmode", ctx =>
-{
-    var hour = DateTimeOffset.UtcNow.Hour;
-    // Only available between 10 PM and 6 AM UTC
-    return hour >= 22 || hour < 6;
-});
-```
-
-### Loading from Database
-
-Typical production pattern - load permissions from your database:
-
-```csharp
-// Load guild configurations from database
-var guildConfigs = await database.GetAllGuildConfigsAsync();
-
-foreach (var config in guildConfigs)
-{
-    foreach (var cmd in config.RestrictedCommands)
-    {
-        // Capture variables for closure
-        var allowedRoleIds = cmd.AllowedRoleIds.ToHashSet();
-
-        bot.Permissions.RegisterGuildRule(config.GuildId, cmd.CommandName, ctx =>
-            ctx.Member?.Roles.Any(allowedRoleIds.Contains) ?? false);
-    }
+    [RequirePermissions(PermissionFlags.KickMembers)]
+    [SlashCommand("kick", "Kick a user")]
+    public string Kick(DiscordUser user) => $"Kicked {user.Username}";
 }
 ```
 
-**Example database models:**
+Here the group `/mod` is visible to everyone (no permission is shared), but using `/mod ban` needs Ban Members and `/mod kick` needs Kick Members.
 
-```csharp
-public class GuildConfig
-{
-    public required string GuildId { get; set; }
-    public List<RestrictedCommand> RestrictedCommands { get; set; } = new();
-}
+### What the bot itself needs
 
-public class RestrictedCommand
-{
-    public required string CommandName { get; set; }
-    public List<ulong> AllowedRoleIds { get; set; } = new();
-    public List<ulong> AllowedUserIds { get; set; } = new();
-}
-```
+`[RequirePermissions]` is about the member. To check what the **bot** may do, use `[RequireBotPermissions]`, which is on [Command Checks and Cooldowns](Command-Checks-and-Cooldowns).
 
-## Managing Runtime Permissions
+## Layer 2: your own rules per server
 
-### Clear Permissions
-
-Remove custom rules when no longer needed:
-
-```csharp
-// Clear rules for a specific command in a guild
-bot.Permissions.ClearGuildRule("123456789", "ban");
-
-// Clear ALL rules for a guild
-bot.Permissions.ClearAllGuildRules("123456789");
-```
-
-### Dynamic Updates
-
-Runtime permissions can be changed without restarting the bot:
-
-```csharp
-// Add a command to manage permissions via slash commands
-[Ephemeral]
-[RequirePermissions(PermissionFlags.Administrator)]
-[SlashCommand("setpermission", "Configure command permissions")]
-public async Task SetPermissionAsync(
-    InteractionContext ctx,
-    string command,
-    DiscordRole role)
-{
-    // Update permission rule
-    bot.Permissions.ClearGuildRule(ctx.GuildId!, command);
-    bot.Permissions.RegisterGuildRule(ctx.GuildId!, command, context =>
-        context.Member?.HasRole(role.Id) ?? false);
-
-    await ctx.RespondAsync($"✅ Command `{command}` now requires role {role.Name}");
-}
-```
-
-## Combining Both Layers
-
-You can use both layers together for maximum flexibility:
-
-```csharp
-// Layer 1: Discord shows command to users with ManageMessages
-[RequirePermissions(PermissionFlags.ManageMessages)]
-[SlashCommand("purge", "Bulk delete messages")]
-public async Task PurgeCommand(InteractionContext ctx, int count)
-{
-    await ctx.RespondAsync($"Deleting {count} messages...");
-}
-
-// Layer 2: Further restrict to specific role in this guild
-bot.Permissions.RegisterGuildRule("123456789", "purge", ctx =>
-    ctx.Member?.HasRole(seniorModRoleId) ?? false);
-```
-
-**Execution flow:**
-1. User tries to use `/purge`
-2. Discord checks `default_member_permissions` (ManageMessages)
-3. If allowed, Discord sends interaction to your bot
-4. Your bot checks runtime custom rules (Senior Moderator role)
-5. If allowed, command executes
-6. If denied, user sees error: "❌ You don't have permission to use this command in this server."
-
-## Permission Check Behavior
-
-### Discord-Level Permissions
-- **Where:** Discord client/API
-- **When:** Before interaction is sent to bot
-- **Visible:** Command hidden from unauthorized users
-- **Override:** Server admins can override via Discord settings
-
-### Runtime Custom Permissions
-- **Where:** Your bot framework
-- **When:** After interaction received, before command execution
-- **Visible:** Command visible, but returns error on use
-- **Override:** You control via code/database
-
-### DM Commands
-
-Runtime permissions are automatically allowed for DM commands (no guild-specific rules apply).
-
-## API Reference
-
-### ICommandPermissions Interface
-
-**Namespace:** `SimpleDiscordNet.Commands`
-
-```csharp
-public interface ICommandPermissions
-{
-    // Register custom permission check for command in guild
-    void RegisterGuildRule(string guildId, string commandName,
-        Func<InteractionContext, bool> permissionCheck);
-
-    // Remove rules for specific command in guild
-    void ClearGuildRule(string guildId, string commandName);
-
-    // Remove all rules for guild
-    void ClearAllGuildRules(string guildId);
-
-    // Check if user has permission (called automatically by framework)
-    bool CheckPermission(string? guildId, string commandName,
-        InteractionContext context);
-}
-```
-
-### Access via DiscordBot
-
-```csharp
-ICommandPermissions permissions = bot.Permissions;
-```
-
-### RequirePermissionsAttribute
-
-**Namespace:** `SimpleDiscordNet.Commands`
-
-```csharp
-[AttributeUsage(AttributeTargets.Method)]
-public sealed class RequirePermissionsAttribute : Attribute
-{
-    public RequirePermissionsAttribute(PermissionFlags permissions);
-    public PermissionFlags Permissions { get; }
-}
-```
-
-## Best Practices
-
-### 1. Use Discord Permissions for Static Requirements
-
-For permissions that never change:
-```csharp
-[RequirePermissions(PermissionFlags.BanMembers)]
-```
-
-### 2. Use Runtime Permissions for Dynamic Requirements
-
-For guild-specific customization:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "command", ctx => /* custom logic */);
-```
-
-### 3. Check Roles by ID
-
-Role names can change, so members store role IDs:
-```csharp
-ctx.Member?.HasRole(123456789)
-```
-
-### 4. Cache Database Lookups
-
-Don't query database in permission checks:
-```csharp
-// Rules are synchronous, so load once and cache in memory
-HashSet<ulong> allowedUsers = await database.GetAllowedUsersAsync(guildId);
-bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-    allowedUsers.Contains(ctx.UserId));
-```
-
-### 5. Handle Null Safely
-
-Always handle null cases:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "command", ctx =>
-    ctx.Member?.HasRole(roleId) ?? false);  // ✅ Returns false if null
-```
-
-### 6. Use HashSet for Large Lists
-
-For better performance with many IDs:
-```csharp
-var allowedRoles = new HashSet<ulong> { 111, 222, 333 };
-bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-    ctx.Member?.Roles.Any(allowedRoles.Contains) ?? false);
-```
-
-## Error Handling
-
-### Permission Denied Message
-
-When runtime permissions deny access, users see:
-```
-❌ You don't have permission to use this command in this server.
-```
-
-This message is:
-- Sent as an ephemeral (private) message
-- Only visible to the user who tried to use the command
-- Cannot be customized (framework default)
-
-### Exception Handling in Permission Checks
-
-If your permission check throws an exception:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-{
-    throw new Exception("Oops!");  // ❌ Don't do this
-});
-```
-
-The framework will:
-1. Log the error: `"Error evaluating permission rule for command 'cmd'..."`
-2. **Deny permission for safety**
-3. User sees the standard denial message
-
-**Recommendation:** Use try-catch in complex permission logic:
-```csharp
-bot.Permissions.RegisterGuildRule(guildId, "cmd", ctx =>
-{
-    try
-    {
-        return ExpensivePermissionCheck(ctx);
-    }
-    catch
-    {
-        return false;  // Deny on error
-    }
-});
-```
-
-## Thread Safety
-
-The permission system is fully thread-safe:
-- Uses `ConcurrentDictionary` for storage
-- Lock-based synchronization for rule lists
-- Safe to call from multiple threads/shards
-
-## Performance Considerations
-
-### Permission Check Performance
-
-Runtime permission checks are executed **synchronously** before command execution:
-- Keep checks fast (< 1ms recommended)
-- Don't perform async operations (database calls, HTTP requests)
-- Cache expensive lookups
-
-### Memory Usage
-
-- Each guild rule: ~200 bytes
-- Each delegate closure: varies based on captured variables
-- Recommended: < 10,000 total rules per bot instance
-
-## Complete Example
+A rule is a function that gets the `InteractionContext` and returns `true` to allow or `false` to deny. You register it for a server and a command name.
 
 ```csharp
 using SimpleDiscordNet;
 using SimpleDiscordNet.Commands;
 using SimpleDiscordNet.Primitives;
 
-// 1. Define commands with Discord-level permissions
-public sealed class AdminCommands
+public static class Rules
 {
-    [RequirePermissions(PermissionFlags.Administrator)]
-    [SlashCommand("setup", "Initial server setup")]
-    public async Task SetupAsync(InteractionContext ctx)
+    public static void Setup(DiscordBot bot)
     {
-        await ctx.RespondAsync("Setting up...");
-    }
-}
+        ulong moderatorRoleId = 987654321012345678;
 
-public sealed class ModerationCommands
-{
-    [RequirePermissions(PermissionFlags.BanMembers)]
-    [SlashCommand("ban", "Ban a user")]
-    public async Task BanAsync(InteractionContext ctx, DiscordUser user)
-    {
-        await ctx.RespondAsync($"Banned {user.Username}");
-    }
-
-    [RequirePermissions(PermissionFlags.ManageMessages)]
-    [SlashCommand("purge", "Delete messages")]
-    public async Task PurgeAsync(InteractionContext ctx, int count)
-    {
-        await ctx.RespondAsync($"Deleted {count} messages");
-    }
-}
-
-// 2. Setup bot and configure runtime permissions
-public class Program
-{
-    public static async Task Main()
-    {
-        var bot = DiscordBot.NewBuilder()
-            .WithToken(Environment.GetEnvironmentVariable("DISCORD_TOKEN")!)
-            .WithIntents(DiscordIntents.Guilds)
-            .Build();
-
-        await bot.StartAsync();
-
-        // Load guild-specific configurations
-        var guildId = "123456789";
-        ulong seniorModRoleId = 987654321;
-        ulong modRoleId = 567890123;
-
-        // Further restrict purge to senior mods only
-        bot.Permissions.RegisterGuildRule(guildId, "purge", ctx =>
-            ctx.Member?.HasRole(seniorModRoleId) ?? false);
-
-        // Allow regular mods to use ban
-        bot.Permissions.RegisterGuildRule(guildId, "ban", ctx =>
-            ctx.Member is { } member && (member.HasRole(modRoleId) || member.HasRole(seniorModRoleId)));
-
-        await Task.Delay(Timeout.Infinite);
+        // In this server, only members with the moderator role can use /ban
+        bot.Permissions.RegisterGuildRule("123456789012345678", "ban", ctx =>
+            ctx.Member?.HasRole(moderatorRoleId) ?? false);
     }
 }
 ```
 
-## See Also
+When the rule says no, the user sees "You don't have permission to use this command in this server." as a private message. That text can't be changed. With no rule registered for a command, it is allowed. In DMs (and any place that isn't a server) rules don't apply.
 
-- **[Commands Guide](Commands)** - Learn about slash commands
-- **[API Reference](API-Reference)** - Complete API documentation
-- **[PermissionFlags Enum](API-Reference#permissionflags)** - All available Discord permissions
-- **[Getting Started](Getting-Started)** - Build your first bot
+### More examples
+
+```csharp
+public static class MoreRules
+{
+    public static void Setup(DiscordBot bot, ulong adminRole, ulong seniorRole, HashSet<ulong> allowedUsers)
+    {
+        string guild = "123456789012345678";
+
+        // Either of two roles
+        bot.Permissions.RegisterGuildRule(guild, "kick", ctx =>
+            ctx.Member is { } m && (m.HasRole(adminRole) || m.HasRole(seniorRole)));
+
+        // A list of people
+        bot.Permissions.RegisterGuildRule(guild, "admin", ctx => allowedUsers.Contains(ctx.UserId));
+
+        // Anything you can calculate: only between 22:00 and 06:00 UTC
+        bot.Permissions.RegisterGuildRule(guild, "nightmode", ctx =>
+        {
+            int hour = DateTimeOffset.UtcNow.Hour;
+            return hour >= 22 || hour < 6;
+        });
+    }
+}
+```
+
+A command can have several rules. **All** of them must say yes.
+
+### Menu commands
+
+Slash and menu commands keep separate rules, so a rule for a slash command doesn't apply to a user or message menu command of the same name. For a menu, say which kind:
+
+```csharp
+public static class MenuRules
+{
+    public static void Setup(DiscordBot bot, ulong modRole)
+    {
+        bot.Permissions.RegisterGuildRule("123456789012345678", MenuCommandType.User, "User Info", ctx =>
+            ctx.Member?.HasRole(modRole) ?? false);
+    }
+}
+```
+
+A slash command's name is matched ignoring case and surrounding spaces. A menu command's name must be written exactly as in the attribute.
+
+### Changing rules while running
+
+```csharp
+public static class ChangeRules
+{
+    public static void Move(DiscordBot bot, string guildId, ulong roleId)
+    {
+        bot.Permissions.ClearGuildRule(guildId, "ban");          // one command in one server
+        bot.Permissions.RegisterGuildRule(guildId, "ban", ctx => ctx.Member?.HasRole(roleId) ?? false);
+
+        bot.Permissions.ClearAllGuildRules(guildId);             // every rule in one server
+    }
+}
+```
+
+Rules live in memory: load them from your own storage when the bot starts. A typical pattern is to read your database and register one rule per row.
+
+### Good habits
+
+- **Rules are synchronous and run before every use.** Keep them fast, and don't call a database or the web in them. Load what you need once, and keep it in memory.
+- **Check roles by ID.** Role names can change.
+- **Handle `null`.** `ctx.Member` is null outside a server; `ctx.Member?.HasRole(id) ?? false` is safe.
+- **A rule that throws denies.** The error is logged and the user sees the same refusal message, so a bug fails safe.
+- The service is thread-safe and can be changed from any thread.
+
+## Using both layers
+
+```csharp
+public class PurgeCommands
+{
+    // Layer 1: Discord shows it to people with Manage Messages
+    [RequirePermissions(PermissionFlags.ManageMessages)]
+    [SlashCommand("purge", "Delete messages")]
+    public async Task PurgeAsync(InteractionContext ctx, int count)
+    {
+        await ctx.RespondAsync($"Deleting {count} messages...");
+    }
+}
+
+public static class PurgeRules
+{
+    // Layer 2: in this server, also require the senior moderator role
+    public static void Setup(DiscordBot bot, ulong seniorModRole)
+    {
+        bot.Permissions.RegisterGuildRule("123456789012345678", "purge", ctx => ctx.Member?.HasRole(seniorModRole) ?? false);
+    }
+}
+```
+
+In order: Discord checks Manage Messages; your bot checks your server rules; then the [checks](Command-Checks-and-Cooldowns) such as `[RequireRole]` run; then the handler.
+
+## The interface
+
+`bot.Permissions` is an `ICommandPermissions` (namespace `SimpleDiscordNet.Commands`):
+
+- `RegisterGuildRule(guildId, name, rule)` and `RegisterGuildRule(guildId, MenuCommandType, name, rule)`
+- `ClearGuildRule(guildId, name)` and `ClearGuildRule(guildId, MenuCommandType, name)`
+- `ClearAllGuildRules(guildId)`
+- `CheckPermission(guildId, name, ctx)` and `CheckPermission(guildId, MenuCommandType, name, ctx)`, which the bot calls for you
+
+## Common mistakes
+
+- **Expecting a rule to hide the command.** Rules run in your bot. Everyone still sees the command; they are refused when they use it. Use `[RequirePermissions]` to hide it.
+- **Using the wrong command name.** The name is the command's own (`"ban"`), not the group's. For a command in a group, the rule is for the group's name.
+- **A slow rule.** Rules run on every use, before the handler.
+
+## Next
+
+- [Command Checks and Cooldowns](Command-Checks-and-Cooldowns)
+- [Slash Commands](Slash-Commands)
+- [Moderation](Moderation)

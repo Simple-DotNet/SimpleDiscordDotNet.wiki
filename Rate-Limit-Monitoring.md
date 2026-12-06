@@ -1,352 +1,92 @@
-# Rate Limit Monitoring Examples
+# Rate Limit Monitoring
 
-SimpleDiscordNet provides advanced rate limiting with comprehensive monitoring and event APIs.
+See how close the bot is to Discord's request limits, and be told when it is limited.
 
-## Features
+## Before you start
 
-- ✅ **Bucket-based rate limiting** - Tracks Discord's rate limit buckets per channel, guild or webhook using `X-RateLimit-Bucket` headers
-- ✅ **Global rate limiting** - Respects Discord's 50 req/sec global limit
-- ✅ **Pre-emptive waiting** - Avoids 429s by proactively waiting when limits are reached
-- ✅ **Automatic retries** - Retries 429s, and retries server errors on requests that are safe to repeat
-- ✅ **Real-time events** - Subscribe to rate limit events for monitoring and alerting
-- ✅ **Statistics API** - Query current rate limit state and historical statistics
+- Discord limits how fast a bot may call its REST API: 50 calls per second for the whole bot, plus a separate limit for each group of routes (a "bucket"). The library already waits for these limits, so most bots never need this page.
+- Look at it if the bot feels slow, if you see `RestRateLimitedException`, or if you run in many servers.
+- The same numbers for the whole bot, with figures per server and shard, are in [Statistics](Statistics). Sharing the limit between servers is in [Traffic Control](Traffic-Control).
 
-## Basic Event Monitoring
+## What the library does for you
 
-Subscribe to rate limit events to monitor your bot's API usage:
+- **Buckets.** It tracks Discord's buckets (from the `X-RateLimit-Bucket` header) per channel, server or webhook.
+- **Waits before a 429.** When a bucket is used up, the next call waits for it to reset instead of being refused.
+- **Retries.** A 429 is retried up to 5 times, after the wait Discord asks for. When it is still refused after the fifth retry, the call throws `RestRateLimitedException` (an `HttpRequestException` with status 429; its `RetryAfter` has Discord's last wait).
+- **Server errors.** A 5xx answer is retried up to 5 times with exponential backoff (1, 2, 4, 8, 16 seconds), except for POST: Discord may have processed a POST that returned a 5xx, so repeating it could send a message twice. After the retries the last answer is used as it is.
+- **No retry** for other 4xx errors, or when you cancel the call with its `CancellationToken`.
+- **Raw calls.** [Raw REST Calls](Raw-REST-Calls) go through the same limiter and retries.
+
+## A simple example: ask the bot
+
+```csharp
+using SimpleDiscordNet;
+
+public static class RateLimitSimple
+{
+    public static void Show(DiscordBot bot)
+    {
+        Console.WriteLine($"429 answers so far: {bot.RateLimitMonitor.GetTotal429Count()}");
+        Console.WriteLine($"Waits before a limit: {bot.RateLimitMonitor.GetTotalPreEmptiveWaits()}");
+        Console.WriteLine($"Buckets limited now: {bot.RateLimitMonitor.GetRateLimitedBuckets().Count}");
+    }
+}
+```
+
+A bucket is "limited" while it has no calls left until it resets.
+
+## A medium example: events
+
+Three static events tell you what the limiter is doing. They are on `RateLimitEventManager`, so you need no bot object.
 
 ```csharp
 using SimpleDiscordNet;
 using SimpleDiscordNet.Rest;
 
-// Subscribe to rate limit events
 RateLimitEventManager.BucketUpdated += (sender, e) =>
-{
-    Console.WriteLine($"Bucket updated: {e.BucketId} - {e.Remaining}/{e.Limit} remaining");
-};
+    Console.WriteLine($"Bucket {e.BucketId}: {e.Remaining}/{e.Limit} left");
 
 RateLimitEventManager.RateLimitHit += (sender, e) =>
-{
-    Console.WriteLine($"⚠️ Rate limit hit on {e.Route}!");
-    Console.WriteLine($"   Bucket: {e.BucketId}");
-    Console.WriteLine($"   Retry after: {e.RetryAfter.TotalSeconds}s");
-    Console.WriteLine($"   Is global: {e.IsGlobal}");
-    Console.WriteLine($"   Total 429s: {e.Total429Count}");
-};
+    Console.WriteLine($"Rate limited on {e.Route} (bucket {e.BucketId}), retry after {e.RetryAfter.TotalSeconds}s, global: {e.IsGlobal}, total 429s: {e.Total429Count}");
 
 RateLimitEventManager.PreEmptiveWait += (sender, e) =>
-{
-    Console.WriteLine($"⏳ Pre-emptive wait for {e.Route}");
-    Console.WriteLine($"   Waiting: {e.WaitDuration.TotalSeconds:F1}s");
-    Console.WriteLine($"   Remaining: {e.Remaining}/{e.Limit}");
-};
+    Console.WriteLine($"Waiting {e.WaitDuration.TotalSeconds:F1}s before {e.Route} ({e.Remaining}/{e.Limit} left)");
 ```
 
-## Dashboard Monitoring
+`RateLimitHit` is a 429 Discord actually sent. `PreEmptiveWait` is the library waiting so it does not get one.
 
-Create a real-time dashboard to monitor rate limit health:
+Like every static event, subscribe once and keep the handler quick.
 
-```csharp
-using SimpleDiscordNet.Core;
-using SimpleDiscordNet.Rest;
+## Ask about buckets
 
-public class RateLimitDashboard
-{
-    private readonly IRateLimitMonitor _monitor;
-    private readonly Timer _updateTimer;
+`bot.RateLimitMonitor` (an `IRateLimitMonitor`) answers on demand:
 
-    public RateLimitDashboard(IDiscordBot bot)
-    {
-        _monitor = bot.RateLimitMonitor;
+| Method | Returns |
+|--------|---------|
+| `GetAllBuckets()` | Every bucket, as `RateLimitBucketInfo` |
+| `GetBucket(bucketId)` | One bucket, or `null` |
+| `GetRateLimitedBuckets()` | Buckets with no calls left right now |
+| `GetMostUtilizedBucket()` | The bucket with the least left, in percent |
+| `GetTotal429Count()` | 429 answers so far |
+| `GetTotalPreEmptiveWaits()` | Waits before a limit so far |
 
-        // Update dashboard every 5 seconds
-        _updateTimer = new Timer(_ => UpdateDashboard(), null,
-            TimeSpan.Zero, TimeSpan.FromSeconds(5));
-    }
+A `RateLimitBucketInfo` has `BucketId`, `Route`, `Remaining`, `Limit`, `RemainingPercentage`, `ResetAt`, `TimeUntilReset`, `IsRateLimited`, `TotalRequests`, `TotalWaits` and `Total429s`.
 
-    private void UpdateDashboard()
-    {
-        Console.Clear();
-        Console.WriteLine("=== Rate Limit Dashboard ===\n");
+## More examples
 
-        var buckets = _monitor.GetAllBuckets();
+A console dashboard, alerts when a bucket runs low, queries and a metrics export are on [Rate Limit Examples](Rate-Limit-Examples).
 
-        Console.WriteLine($"Total Buckets: {buckets.Count}");
-        Console.WriteLine($"Total 429s: {_monitor.GetTotal429Count()}");
-        Console.WriteLine($"Total Pre-emptive Waits: {_monitor.GetTotalPreEmptiveWaits()}");
-        Console.WriteLine();
+## Common mistakes
 
-        // Show rate limited buckets
-        var rateLimited = _monitor.GetRateLimitedBuckets();
-        if (rateLimited.Count > 0)
-        {
-            Console.WriteLine("⚠️ Currently Rate Limited:");
-            foreach (var bucket in rateLimited)
-            {
-                Console.WriteLine($"  - {bucket.Route}");
-                Console.WriteLine($"    Resets in: {bucket.TimeUntilReset.TotalSeconds:F1}s");
-            }
-            Console.WriteLine();
-        }
+- Treating pre-emptive waits as errors. They are the limiter working; a `RateLimitHit` (a real 429) is the one to watch.
+- Sending many calls in a loop and ignoring `RestRateLimitedException`. Catch it and try again later.
+- Retrying a POST yourself after a 5xx without checking whether the first one went through.
+- Hitting limits often. Reduce the calls: use [Message Queues](Message-Queues), the cache ([Entity Cache and Preload](Entity-Cache-and-Preload)) and [Traffic Control](Traffic-Control).
 
-        // Show most utilized bucket
-        var mostUtilized = _monitor.GetMostUtilizedBucket();
-        if (mostUtilized != null)
-        {
-            Console.WriteLine("🔥 Most Utilized Bucket:");
-            Console.WriteLine($"  Route: {mostUtilized.Route}");
-            Console.WriteLine($"  Remaining: {mostUtilized.Remaining}/{mostUtilized.Limit} ({mostUtilized.RemainingPercentage:F1}%)");
-            Console.WriteLine($"  Total Requests: {mostUtilized.TotalRequests}");
-            Console.WriteLine($"  429s: {mostUtilized.Total429s}");
-            Console.WriteLine();
-        }
+## Next steps
 
-        // Show all buckets
-        Console.WriteLine("All Buckets:");
-        foreach (var bucket in buckets.OrderByDescending(b => b.TotalRequests).Take(10))
-        {
-            string status = bucket.IsRateLimited ? "🔴" :
-                           bucket.RemainingPercentage < 20 ? "🟡" : "🟢";
-
-            Console.WriteLine($"  {status} {bucket.Route}");
-            Console.WriteLine($"     {bucket.Remaining}/{bucket.Limit} remaining ({bucket.RemainingPercentage:F0}%)");
-            Console.WriteLine($"     Requests: {bucket.TotalRequests}, Waits: {bucket.TotalWaits}, 429s: {bucket.Total429s}");
-        }
-    }
-}
-```
-
-## Alerting on High Usage
-
-Set up alerts when rate limits are being stressed:
-
-```csharp
-public class RateLimitAlerting
-{
-    private const double WarningThreshold = 20.0; // 20% remaining
-    private const double CriticalThreshold = 10.0; // 10% remaining
-
-    public void SetupAlerts()
-    {
-        RateLimitEventManager.BucketUpdated += (sender, e) =>
-        {
-            if (e.Remaining == 0)
-            {
-                SendAlert($"🔴 CRITICAL: Bucket {e.BucketId} exhausted!");
-            }
-            else
-            {
-                double remainingPercent = (double)e.Remaining / e.Limit * 100;
-
-                if (remainingPercent <= CriticalThreshold)
-                {
-                    SendAlert($"🔴 CRITICAL: Bucket {e.BucketId} at {remainingPercent:F1}%");
-                }
-                else if (remainingPercent <= WarningThreshold)
-                {
-                    SendAlert($"🟡 WARNING: Bucket {e.BucketId} at {remainingPercent:F1}%");
-                }
-            }
-        };
-
-        RateLimitEventManager.RateLimitHit += (sender, e) =>
-        {
-            if (e.IsGlobal)
-            {
-                SendAlert($"🔴 CRITICAL: Global rate limit hit! Retry after {e.RetryAfter.TotalSeconds}s");
-            }
-            else
-            {
-                SendAlert($"⚠️ Rate limit hit on {e.Route}. Total 429s: {e.Total429Count}");
-            }
-        };
-    }
-
-    private void SendAlert(string message)
-    {
-        Console.WriteLine($"[ALERT {DateTime.Now:HH:mm:ss}] {message}");
-        // Send to monitoring service (e.g., Sentry, Datadog, Discord webhook)
-    }
-}
-```
-
-## Logging for Diagnostics
-
-Log rate limit events for debugging and analysis:
-
-```csharp
-public class RateLimitLogger
-{
-    private readonly ILogger _logger;
-
-    public RateLimitLogger(ILogger logger)
-    {
-        _logger = logger;
-
-        RateLimitEventManager.BucketUpdated += OnBucketUpdated;
-        RateLimitEventManager.RateLimitHit += OnRateLimitHit;
-        RateLimitEventManager.PreEmptiveWait += OnPreEmptiveWait;
-    }
-
-    private void OnBucketUpdated(object? sender, RateLimitBucketUpdateEvent e)
-    {
-        _logger.LogDebug(
-            "Bucket {BucketId} updated: {Remaining}/{Limit} remaining, resets at {ResetAt}",
-            e.BucketId, e.Remaining, e.Limit, e.ResetAt);
-    }
-
-    private void OnRateLimitHit(object? sender, RateLimitHitEvent e)
-    {
-        _logger.LogWarning(
-            "Rate limit hit on {Route} (bucket {BucketId}). " +
-            "Retry after {RetryAfter}s. Total 429s: {Total429Count}. Global: {IsGlobal}",
-            e.Route, e.BucketId, e.RetryAfter.TotalSeconds, e.Total429Count, e.IsGlobal);
-    }
-
-    private void OnPreEmptiveWait(object? sender, RateLimitPreEmptiveWaitEvent e)
-    {
-        _logger.LogInformation(
-            "Pre-emptive wait for {Route}: waiting {WaitDuration}s " +
-            "({Remaining}/{Limit} remaining, resets at {ResetAt})",
-            e.Route, e.WaitDuration.TotalSeconds, e.Remaining, e.Limit, e.ResetAt);
-    }
-}
-```
-
-## Metrics Export
-
-Export metrics to your monitoring system:
-
-```csharp
-public class RateLimitMetrics
-{
-    private readonly IRateLimitMonitor _monitor;
-
-    public RateLimitMetrics(IRateLimitMonitor monitor)
-    {
-        _monitor = monitor;
-    }
-
-    public Dictionary<string, object> GetMetrics()
-    {
-        var buckets = _monitor.GetAllBuckets();
-
-        return new Dictionary<string, object>
-        {
-            ["total_buckets"] = buckets.Count,
-            ["total_requests"] = buckets.Sum(b => b.TotalRequests),
-            ["total_429s"] = _monitor.GetTotal429Count(),
-            ["total_preemptive_waits"] = _monitor.GetTotalPreEmptiveWaits(),
-            ["rate_limited_buckets"] = _monitor.GetRateLimitedBuckets().Count,
-            ["avg_remaining_percent"] = buckets.Average(b => b.RemainingPercentage),
-            ["min_remaining_percent"] = buckets.Min(b => b.RemainingPercentage),
-            ["buckets"] = buckets.Select(b => new
-            {
-                bucket_id = b.BucketId,
-                route = b.Route,
-                remaining = b.Remaining,
-                limit = b.Limit,
-                remaining_percent = b.RemainingPercentage,
-                total_requests = b.TotalRequests,
-                total_waits = b.TotalWaits,
-                total_429s = b.Total429s,
-                is_rate_limited = b.IsRateLimited,
-                time_until_reset_seconds = b.TimeUntilReset.TotalSeconds
-            }).ToList()
-        };
-    }
-
-    // Export to Prometheus, StatsD, etc.
-    public void ExportToPrometheus()
-    {
-        var metrics = GetMetrics();
-
-        // Example: Export to Prometheus
-        // PrometheusMetrics.Set("discord_rate_limit_buckets", (long)metrics["total_buckets"]);
-        // PrometheusMetrics.Set("discord_rate_limit_429s", (long)metrics["total_429s"]);
-        // etc.
-    }
-}
-```
-
-## Query Current State
-
-Query rate limit state on-demand:
-
-```csharp
-public class RateLimitQueries
-{
-    private readonly IRateLimitMonitor _monitor;
-
-    public RateLimitQueries(IRateLimitMonitor monitor)
-    {
-        _monitor = monitor;
-    }
-
-    public void ShowBucketDetails(string bucketId)
-    {
-        var bucket = _monitor.GetBucket(bucketId);
-        if (bucket == null)
-        {
-            Console.WriteLine($"Bucket {bucketId} not found");
-            return;
-        }
-
-        Console.WriteLine($"Bucket: {bucket.BucketId}");
-        Console.WriteLine($"Route: {bucket.Route}");
-        Console.WriteLine($"Remaining: {bucket.Remaining}/{bucket.Limit} ({bucket.RemainingPercentage:F1}%)");
-        Console.WriteLine($"Reset At: {bucket.ResetAt:HH:mm:ss}");
-        Console.WriteLine($"Time Until Reset: {bucket.TimeUntilReset.TotalSeconds:F1}s");
-        Console.WriteLine($"Is Rate Limited: {bucket.IsRateLimited}");
-        Console.WriteLine($"Total Requests: {bucket.TotalRequests}");
-        Console.WriteLine($"Total Waits: {bucket.TotalWaits}");
-        Console.WriteLine($"Total 429s: {bucket.Total429s}");
-    }
-
-    public bool CanSafelyBurst(string bucketId, int requestCount)
-    {
-        var bucket = _monitor.GetBucket(bucketId);
-        if (bucket == null) return true; // Unknown bucket, allow
-
-        return bucket.Remaining >= requestCount;
-    }
-
-    public void ShowHealthCheck()
-    {
-        var rateLimited = _monitor.GetRateLimitedBuckets();
-        var total429s = _monitor.GetTotal429Count();
-        var mostUtilized = _monitor.GetMostUtilizedBucket();
-
-        string health = rateLimited.Count == 0 && total429s < 10 ? "🟢 Healthy" :
-                       rateLimited.Count < 3 && total429s < 50 ? "🟡 Degraded" :
-                       "🔴 Critical";
-
-        Console.WriteLine($"Rate Limit Health: {health}");
-        Console.WriteLine($"Rate Limited Buckets: {rateLimited.Count}");
-        Console.WriteLine($"Total 429s: {total429s}");
-
-        if (mostUtilized != null)
-        {
-            Console.WriteLine($"Lowest Remaining: {mostUtilized.RemainingPercentage:F1}% ({mostUtilized.Route})");
-        }
-    }
-}
-```
-
-## Best Practices
-
-1. **Monitor in Production** - Always subscribe to rate limit events in production
-2. **Set up Alerts** - Alert on repeated 429s or global rate limits
-3. **Log Everything** - Log rate limit events for post-mortem analysis
-4. **Dashboard Visibility** - Create dashboards to visualize rate limit health
-5. **Respect the Limits** - If you're hitting limits frequently, reduce request rate
-6. **Use Pre-emptive Waits** - The library will automatically wait to avoid 429s
-7. **Check Before Bursts** - Check a bucket's `Remaining` count, as in `CanSafelyBurst` above, before sending many requests
-
-## Retries and Failures
-
-- A 429 response is retried up to 5 times, after the wait Discord asks for.
-- A 5xx response is retried up to 5 times with exponential backoff, except on POST requests. Discord may have already processed a POST that returned a 5xx, so repeating it could send a message twice. A POST that fails this way surfaces as an error for you to handle.
-- A request fails without a retry on a client error (4xx other than 429) or when it's cancelled through its `CancellationToken`.
-
-A request can still fail after all of this, so handle errors on anything you can't afford to lose.
+- [Rate Limit Examples](Rate-Limit-Examples)
+- [Statistics](Statistics)
+- [Traffic Control](Traffic-Control)
+- [Message Queues](Message-Queues)
+- [Raw REST Calls](Raw-REST-Calls)

@@ -1,231 +1,149 @@
 # Frequently Asked Questions
 
-Common questions and answers about SimpleDiscordNet.
+Short answers to common questions, with links to the page that explains each topic.
 
-## General Questions
+## Before you start
 
-### What is SimpleDiscordNet?
+- New here? Read [Getting Started](Getting-Started) first. Most answers below link to a longer page.
+- If something fails, the console shows why when you subscribe to `DiscordEvents.Log` and `DiscordEvents.Error` (see [Getting Started](Getting-Started)).
 
-SimpleDiscordNet is a modern, lightweight .NET library for building Discord bots. It focuses on simplicity, performance, and ease of use while providing all the essential features for bot development.
+## General
 
-### What makes SimpleDiscordNet different?
+### What is SimpleDiscordDotNet?
 
-- **Lightweight**: Minimal dependencies and memory-optimized performance
-- **Source Generators**: Compile-time code generation for zero reflection overhead
-- **Modern .NET**: Built for .NET 10 with Span<T>, Memory<T>, and native AOT support
-- **Simple API**: Intuitive, easy-to-learn interface
-- **Type-safe**: Strong typing throughout the library
+A .NET library for building Discord bots. Commands and components are found by a source generator when you build, so you mark methods with attributes such as `[SlashCommand]` and the library does the rest.
 
-### What .NET versions are supported?
+### What does it need?
 
-SimpleDiscordNet requires .NET 10.0 or later for optimal performance with modern span-based APIs.
+The .NET 10 SDK. The library has no other package dependencies. See [Installation](Installation).
 
-### Is SimpleDiscordNet production-ready?
+### Does it work with Native AOT and trimming?
 
-Yes! SimpleDiscordNet is stable and suitable for production use. The library follows semantic versioning.
+Yes. The library is marked AOT and trim compatible. See [Performance](Performance-Optimizations#native-aot). The methods that take a raw JSON body (auto moderation rules and scheduled events) take a `JsonElement`, not your own classes.
 
-## Getting Started
+### Where do I see what changed in 1.12.0?
+
+[Changelog 1.12.0](Changelog-1.12.0). Older releases: [Changelog 1.11.0](Changelog-1.11.0) and [Version History](Version-History).
+
+## Getting started
 
 ### How do I get a bot token?
 
-1. Go to the [Discord Developer Portal](https://discord.com/developers/applications)
-2. Click "New Application"
-3. Go to the "Bot" section
-4. Click "Add Bot"
-5. Copy the token under "TOKEN"
-
-**Important**: Never share your bot token publicly!
+In the [Developer Portal](https://discord.com/developers/applications), create an application, open **Bot** and choose **Reset Token**. Never share it or commit it. Read it from an environment variable. Step by step: [Getting Started](Getting-Started#1-create-the-bot-in-discord).
 
 ### What intents do I need?
 
-It depends on your bot's functionality:
+| You want | Intent |
+|----------|--------|
+| Slash commands and buttons only | `Guilds` (or none) |
+| Messages in servers | `GuildMessages` |
+| The text of messages | `MessageContent` (privileged) |
+| Members joining, leaving, changing | `GuildMembers` (privileged) |
+| Online status | `GuildPresences` (privileged) |
 
-- **Basic bot**: `DiscordIntents.Guilds`
-- **Read messages**: Add `DiscordIntents.GuildMessages`
-- **Read message content**: Add `DiscordIntents.MessageContent` (privileged)
-- **Track members**: Add `DiscordIntents.GuildMembers` (privileged)
-
-Privileged intents must be enabled in the Discord Developer Portal.
+Privileged intents must also be switched on in the Developer Portal. The full table is in [Events](Events#required-intents).
 
 ### My bot isn't responding to commands
 
-Check these common issues:
-
 1. Did you call `await bot.StartAsync()`?
-2. Did you sync commands with `await bot.SyncSlashCommandsAsync(...)` or `await bot.SyncGlobalCommandsAsync()`?
-3. Does your project reference the package normally, so the source generator runs?
-4. Are you using the correct guild ID for guild commands?
-5. Does the bot have the `applications.commands` scope?
+2. Is the project referencing the package normally, so the source generator runs? Rebuild.
+3. Was the bot added with the `applications.commands` scope?
+4. Are the commands still updating? With the default registration a change can take up to an hour. Use `.WithCommandRegistration(CommandRegistration.PerServer)` to show them at once ([Command Registration](Command-Registration)).
+5. Does the bot have permission to see and answer in the channel?
 
-### Commands take an hour to appear
-
-This happens when using **global commands**. Use guild commands during development:
-
-```csharp
-await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID" });
-```
-
-Guild commands update instantly!
+You do not need to call `SyncSlashCommandsAsync` or `SyncGlobalCommandsAsync`: the bot sends the lists itself when it starts and when commands change.
 
 ## Commands
 
 ### How do I create a slash command?
 
 ```csharp
-public class MyCommands
+using SimpleDiscordNet.Commands;
+
+public sealed class MyCommands
 {
     [SlashCommand("hello", "Says hello")]
-    public async Task HelloAsync(InteractionContext context)
+    public async Task HelloAsync(InteractionContext ctx)
     {
-        await context.RespondAsync("Hello!");
+        await ctx.RespondAsync("Hello!");
     }
 }
 ```
 
-The source generator finds it automatically. Then send your commands to Discord:
+Nothing to register. See [Commands](Commands) and [Slash Commands](Slash-Commands).
 
-```csharp
-await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID" });
-```
+### How do I add options (parameters)?
 
-### How do I add command parameters?
-
-Add parameters to your method. They become command options:
-
-```csharp
-[SlashCommand("say", "Say something to someone")]
-public async Task SayAsync(InteractionContext context, string message, DiscordUser user)
-{
-    await context.RespondAsync($"{user.Username}: {message}");
-}
-```
-
-Supported types are `string`, `int`, `long`, `ulong`, `bool`, `double`, `float`, `DiscordUser`, `DiscordMember`, `DiscordChannel`, `DiscordRole` and `Attachment`.
-
-### Can I have optional parameters?
-
-Yes! Use default values:
+Add parameters to the method. They become options. Use `[CommandOption]` to name and describe them, and a default value to make one optional:
 
 ```csharp
 [SlashCommand("echo", "Repeat a message")]
-public async Task EchoAsync(InteractionContext context, string message, string suffix = "!")
+public async Task EchoAsync(
+    InteractionContext ctx,
+    [CommandOption("message", "What to say")] string message,
+    [CommandOption("suffix", "Added at the end")] string suffix = "!")
 {
-    await context.RespondAsync(message + suffix);
+    await ctx.RespondAsync(message + suffix);
 }
 ```
 
-### How do I create command groups?
+The supported types, limits and choices are on [Command Options](Command-Options).
 
-Use `[SlashCommandGroup]`:
+### How do I make command groups?
 
-```csharp
-[SlashCommandGroup("admin", "Admin commands")]
-public class AdminCommands
-{
-    [SlashCommand("ban", "Ban a user")]
-    public async Task BanAsync(InteractionContext context, DiscordUser user) { }
-
-    [SlashCommand("kick", "Kick a user")]
-    public async Task KickAsync(InteractionContext context, DiscordUser user) { }
-}
-```
-
-### How do I create subcommand groups? (🆕 v1.8.3)
-
-Use `[SlashCommandSubGroup]` alongside `[SlashCommandGroup]` on the same class:
-
-```csharp
-[SlashCommandGroup("config", "Configuration commands")]
-[SlashCommandSubGroup("user", "User settings")]
-public class UserConfigCommands
-{
-    [SlashCommand("set", "Set a user setting")]
-    public async Task SetAsync(InteractionContext context, DiscordUser user, string key, string value) { }
-}
-```
-
-This creates `/config user set`.
+Put `[SlashCommandGroup("admin", "Admin commands")]` on the class. For a group inside a group use `[SlashCommandSubGroup]` too. See [Slash Commands](Slash-Commands).
 
 ### My command takes longer than 3 seconds
 
-**As of v1.6.0, all commands automatically defer!** You don't need to do anything - long-running commands just work.
+Nothing to do. Slash commands defer on their own: the library tells Discord "thinking..." and sends your reply when it is ready. This is on purpose. To answer instantly, or to open a modal, put `[NoDefer]` on the command. Details: [Auto Defer and Responses](Auto-Defer-and-Responses).
 
-If you need to disable auto-defer (e.g., for modals or instant responses), use `[NoDefer]`:
+### How do I show a reply only to the user?
 
-```csharp
-[SlashCommand("ping", "Quick response")]
-[NoDefer]  // Disable auto-defer for instant response
-public async Task ExecuteAsync(InteractionContext context)
-{
-    await context.RespondAsync("Pong!");
-}
-```
+Put `[Ephemeral]` on the command. Discord takes the visibility from the first reply, and the auto-defer is that first reply, so an `ephemeral: true` argument on the reply itself has no effect.
+
+### How do I handle a command's errors?
+
+Catch what you expect and tell the user in plain words. For the rest, see [Command Errors](Command-Errors).
 
 ## Events
 
 ### How do I handle messages?
 
-Subscribe to the `MessageCreated` event:
-
 ```csharp
-DiscordEvents.MessageCreated += (sender, e) =>
+using SimpleDiscordNet.Commands;
+using SimpleDiscordNet.Events;
+
+public sealed class Logger
 {
-    if (e.Author.IsBot) return;
-    Console.WriteLine($"{e.Author.Username}: {e.Content}");
-};
+    [OnMessageCreated]
+    public void Seen(MessageCreateEvent e)
+    {
+        if (e.Author.IsBot) return;
+        Console.WriteLine($"{e.Author.Username}: {e.Content}");
+    }
+}
 ```
 
-**Note**: Requires `MessageContent` intent for content access.
+You need `GuildMessages`, and `MessageContent` to read the text.
 
 ### I can't see message content
 
-Enable the `MessageContent` privileged intent:
-
-1. In Discord Developer Portal, enable "Message Content Intent"
-2. In your code, add the intent:
-
-```csharp
-var options = new DiscordBotOptions
-{
-    Intents = DiscordIntents.Guilds
-        | DiscordIntents.GuildMessages
-        | DiscordIntents.MessageContent
-};
-```
+Turn on **Message Content Intent** in the Developer Portal and add `DiscordIntents.MessageContent` in your builder (`.WithIntents(...)`).
 
 ### How do I detect when a user joins?
 
-Subscribe to `MemberJoined`:
+Use `[OnMemberJoined]` with a `MemberEvent`. It needs the privileged `GuildMembers` intent. See [Events](Events).
 
-```csharp
-DiscordEvents.MemberJoined += (sender, e) =>
-{
-    Console.WriteLine($"{e.User.Username} joined!");
-};
-```
+### Can I have several handlers for one event?
 
-**Note**: Requires `GuildMembers` privileged intent.
-
-### Can I have multiple event handlers?
-
-Yes! Subscribe multiple handlers to the same event:
-
-```csharp
-void LogMessage(object? sender, MessageCreateEvent e) => Console.WriteLine(e.Content);
-void CheckSpam(object? sender, MessageCreateEvent e) { /* ... */ }
-
-DiscordEvents.MessageCreated += LogMessage;
-DiscordEvents.MessageCreated += CheckSpam;
-```
+Yes. Each handler is called on its own. One that throws does not stop the others; the exception goes to `DiscordEvents.Error`.
 
 ## Embeds
 
 ### How do I create an embed?
 
-Use `EmbedBuilder`:
-
 ```csharp
-var embed = new EmbedBuilder()
+EmbedBuilder embed = new EmbedBuilder()
     .WithTitle("Title")
     .WithDescription("Description")
     .WithColor(DiscordColor.Blue);
@@ -233,80 +151,40 @@ var embed = new EmbedBuilder()
 await channel.SendMessageAsync("", embed);
 ```
 
-### How many fields can an embed have?
+### What are the limits?
 
-Maximum 25 fields per embed.
-
-### Can I send multiple embeds?
-
-Yes, up to 10 embeds per message:
-
-```csharp
-await channel.SendMessageAsync(embeds: new[] { embed1, embed2, embed3 });
-```
-
-### What are embed character limits?
-
-- Title: 256 characters
-- Description: 4096 characters
-- Field name: 256 characters
-- Field value: 1024 characters
-- Footer: 2048 characters
-- Total: 6000 characters
+Up to 10 embeds in a message, 25 fields in an embed, and 6000 characters in all. The library does not check them for you. See [Embeds](Embeds#limits).
 
 ## Permissions
 
-### How do I check user permissions?
+### How do I check a user's permissions?
 
 ```csharp
-if (context.Member?.HasPermission(PermissionFlags.Administrator) == true)
+if (ctx.Member?.HasPermission(PermissionFlags.Administrator) == true)
 {
-    // User is admin
+    // the member is an administrator
 }
 ```
 
-### How do I check bot permissions?
-
-Find the bot's member, then check its roles. A member's own `Permissions` value is only filled in for the person using an interaction.
-
-```csharp
-var botMember = await bot.GetMemberAsync(guildId, bot.BotUser!.Id.ToString());
-bool canBan = context.Guild!.Roles!
-    .Where(role => botMember!.HasRole(role.Id))
-    .Any(role => role.HasPermission(PermissionFlags.BanMembers));
-```
+To limit who can use a command, use `[RequirePermissions]`. See [Permissions](Permissions).
 
 ### How do I give my bot permissions?
 
-When creating the invite link, select the permissions your bot needs. Or use this URL format:
+When you make the invite link, select the permissions the bot needs. If an action fails with "Missing Permissions", check the server and channel permissions and that the bot's role is above the role it changes.
 
-```
-https://discord.com/api/oauth2/authorize?client_id=YOUR_BOT_ID&permissions=PERMISSION_INTEGER&scope=bot%20applications.commands
-```
+## Performance and data
 
-## Performance
+### Does the library cache data?
 
-### Is SimpleDiscordNet optimized for performance?
+Yes. Servers, channels, roles and users are kept from Discord's events, and members when the bot has the `GuildMembers` intent. `DiscordContext` and the bot's `Get...Async` methods read that cache. See [Entity Cache and Preload](Entity-Cache-and-Preload).
 
-Yes. JSON is parsed and written directly as UTF-8, cache lookups by ID are dictionary lookups, and rate limits are tracked per bucket. See [Performance](Performance-Optimizations) for what the library does and what you can do to help.
+### The bot is slow or rate limited
 
-### Does SimpleDiscordNet use caching?
+See [Performance](Performance-Optimizations), [Rate Limit Monitoring](Rate-Limit-Monitoring), [Message Queues](Message-Queues) and [Traffic Control](Traffic-Control).
 
-Yes. Guilds, channels, roles, members and users are cached from gateway events. `DiscordContext` reads from that cache.
+### Are there span-based overloads?
 
-### How does source generation improve performance?
-
-Commands and components are discovered at compile time, so startup needs no reflection.
-
-### Can I use SimpleDiscordNet with AOT?
-
-Yes. Commands and components use source-generated handlers and JSON uses source-generated metadata. CI publishes and runs a Native AOT smoke test.
-
-The exception is the `object` payloads on auto moderation and scheduled event methods. See [Native AOT](Performance-Optimizations#native-aot).
-
-### Are there span-based API overloads?
-
-Yes, for the formatting methods such as `Bold`, `Italic`, `Code`, `MentionUser`, `MentionChannel` and `MentionRole`:
+Yes, for the formatting helpers such as `Bold`, `Italic`, `Code`, `MentionUser`, `MentionChannel` and `MentionRole`:
 
 ```csharp
 ReadOnlySpan<char> userId = "123456789012345678";
@@ -315,167 +193,59 @@ string mention = DiscordFormatting.MentionUser(userId);
 
 ## Troubleshooting
 
-### The bot connects but doesn't respond
+### "Unknown Interaction" or "The application did not respond"
 
-1. Check you have the `applications.commands` scope
-2. Verify commands are synced with `SyncSlashCommandsAsync()` or `SyncGlobalCommandsAsync()`
-3. Check the bot has permission to respond in the channel
-4. Look for errors in console output
+Discord got no answer in 3 seconds. Commands defer on their own, so check that you do not use `[NoDefer]` on a command that is slow, that the handler does not throw (see the logs), and that the bot has a working connection. [Statistics](Statistics) counts missed interactions per server.
 
-### "Unknown Interaction" error
+### Bot disconnects often
 
-This error typically means Discord didn't receive a response within 3 seconds. **As of v1.6.0, all commands automatically defer**, so this should rarely happen.
+The library reconnects by itself. If it happens a lot, check your network and firewall, and `DiscordEvents.Disconnected` for the reason.
 
-If you're still seeing this error:
-1. Check that you're not using `[NoDefer]` unnecessarily
-2. Ensure your handler doesn't throw exceptions (check logs)
-3. Verify network connectivity to Discord's API
+### Disallowed intents (code 4014)
 
-### Bot disconnects frequently
+You asked for a privileged intent that is not switched on in the Developer Portal.
 
-Check your internet connection and firewall settings. Discord's gateway requires a stable connection.
+### A request fails with `RestRateLimitedException`
 
-### Rate limit errors
+Discord kept answering 429 after the library's 5 retries. Slow down, or see [Rate Limit Monitoring](Rate-Limit-Monitoring).
 
-You're making too many API requests. Implement rate limiting or caching to reduce requests.
+### "Missing Access" or "Missing Permissions"
 
-### Missing Access error
+Check the bot's permissions in the server and the channel, channel overrides, and the role order.
 
-The bot lacks permissions. Check:
-1. Bot has required permissions in the guild
-2. Channel-specific permission overrides
-3. Role hierarchy (bot role is high enough)
+## Best practices
 
-## Best Practices
+### Global or per-server commands?
 
-### Should I use global or guild commands?
+Use `PerServer` while developing (changes show at once). For production the default `Global` list works in every server but can take up to an hour to show a change. See [Command Registration](Command-Registration).
 
-- **Development**: Guild commands (instant updates)
-- **Production**: Global commands (work in all guilds)
+### How do I store the token?
 
-### How do I store my bot token securely?
-
-Use environment variables or a configuration file (excluded from version control):
-
-```csharp
-// Store your bot token in token.txt (excluded from version control)
-var token = File.ReadAllText("token.txt").Trim();
-```
-
-Never commit tokens to Git!
-
-### How do I handle errors?
-
-Catch the errors you expect and tell the user what happened. Keep details such as exception messages in your logs:
-
-```csharp
-[Ephemeral]
-[SlashCommand("kick", "Kick a member")]
-public async Task KickAsync(InteractionContext context, DiscordMember member)
-{
-    try
-    {
-        await member.KickAsync();
-        await context.RespondAsync("Done.");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine(ex);
-        await context.RespondAsync("I couldn't kick that member.");
-    }
-}
-```
-
-Commands are deferred automatically, and Discord takes the visibility of the first reply from the defer. Use `[Ephemeral]` on the command, because an `ephemeral: true` argument on that first reply has no effect.
-
-### Should I respond ephemerally?
-
-Use ephemeral responses for:
-- Error messages
-- Permission denials
-- User-specific information
-- Commands that don't need to be public
-
-## Getting Help
-
-### Where can I get help?
-
-- Check the [documentation](Home)
-- Review [examples](Getting-Started)
-- Search existing GitHub issues
-- Create a new GitHub issue
-
-### How do I report a bug?
-
-Create an issue on GitHub with:
-1. Description of the problem
-2. Steps to reproduce
-3. Expected vs actual behavior
-4. Code samples
-5. Library version
-
-### Can I contribute?
-
-Yes! Contributions are welcome. Check the repository for contribution guidelines.
+In an environment variable, or a configuration file that is not committed. See [Configuration](Configuration).
 
 ## Sharding
 
-### When should I use sharding?
+### When do I need sharding?
 
-- **< 2,500 guilds**: No sharding needed (SingleProcess mode)
-- **2,500-10,000 guilds**: Use SingleProcess with sharding (manual)
-- **10,000+ guilds**: Use Distributed mode (coordinator + workers)
+At 2,500 servers or more Discord requires it. Below that you do not need it. See [Sharding](Sharding).
 
-Discord **requires** sharding at 2,500 guilds.
+### How do I find a command's shard?
 
-### How do I enable sharding?
-
-**One shard per process**:
-```csharp
-var bot = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithIntents(intents)
-    .WithSharding(shardId: 0, totalShards: 4)
-    .Build();
-```
-
-**Distributed mode (experimental)**:
-```csharp
-// Coordinator
-var coordinator = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithDistributedCoordinator("http://+:8080/")
-    .Build();
-
-// Worker
-var worker = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithIntents(intents)
-    .WithDistributedWorker("http://coordinator:8080/", "http://worker-1:8081/", "worker-1")
-    .Build();
-```
-
-See [Sharding](Sharding) for complete guide.
-
-### How do I access shard information in commands?
-
-```csharp
-[SlashCommand("info", "Get shard info")]
-public async Task InfoAsync(InteractionContext ctx)
-{
-    var shardId = ctx.ShardId;
-    await ctx.RespondAsync($"Shard {shardId}");
-}
-```
+Handler code has no `ctx.ShardId`. Use a `[ShardContext]` parameter. See [Shard Info and Shared Data](Shard-Info-and-Shared-Data).
 
 ### Can I query data across all shards?
 
-No. Each process caches only its own shards' guilds. Use REST calls such as `bot.GetGuildAsync(guildId)` for data on other shards.
+Not from the cache alone. A process caches only the servers of the shards it runs. A server on another process is always read from Discord with a REST call such as `bot.GetGuildAsync(guildId)`, and the result is not kept. To share data between shards, see [Shard Info and Shared Data](Shard-Info-and-Shared-Data) and [Distributed Sharding](Distributed-Sharding).
 
-## Next Steps
+## Getting help
 
-- [Getting Started](Getting-Started) - Build your first bot
-- [Commands](Commands) - Create slash commands
-- [Sharding](Sharding) - Scale horizontally with sharding
-- [Events](Events) - Handle Discord events
-- [API Reference](API-Reference) - Full API documentation
+- The [wiki home](Home) lists every page.
+- Search or open an issue on [GitHub](https://github.com/Simple-DotNet/SimpleDiscordDotNet/issues). Include a description, the steps, what you expected, a code sample and the library version.
+- Contributions are welcome: see the repository.
+
+## Next steps
+
+- [Getting Started](Getting-Started)
+- [Commands](Commands)
+- [Events](Events)
+- [API Reference](API-Reference)

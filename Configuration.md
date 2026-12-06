@@ -1,19 +1,25 @@
 # Configuration
 
-Learn how to configure SimpleDiscordNet for your bot's needs.
+How to set up a bot: with the builder or with `DiscordBotOptions`, plus the settings most bots need (intents, preloading, services). Every other setting has its own page, linked below.
 
-## Basic Configuration
+**Before you start:** a bot token from the [Discord Developer Portal](https://discord.com/developers/applications) and the intents your bot needs (see [Gateway intents](#gateway-intents)).
 
-Configure your bot with the builder:
+## Two ways to configure a bot
+
+Both ways build the same bot. Pick the one that fits your app.
+
+**The builder** reads like a sentence. Good for small apps and `Program.cs`:
 
 ```csharp
 var bot = DiscordBot.NewBuilder()
     .WithToken("YOUR_BOT_TOKEN")
     .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMessages)
     .Build();
+
+await bot.StartAsync();
 ```
 
-Or with `DiscordBotOptions`, which suits dependency injection:
+**`DiscordBotOptions`** is one settings object. Good for dependency injection and for settings you read from a file:
 
 ```csharp
 var options = new DiscordBotOptions
@@ -23,186 +29,128 @@ var options = new DiscordBotOptions
 };
 
 var bot = DiscordBot.FromOptions(options);
+await bot.StartAsync();
 ```
 
-## Bot Options
+Only the token is required. `Build()` and `FromOptions` both throw `InvalidOperationException` ("Token is required") when it is empty. `FromOptions` also checks the numbers and addresses you gave and throws `ArgumentException` or `ArgumentOutOfRangeException` with a message that says which setting is wrong.
 
-### Required Options
-
-- **Token** - Your Discord bot token from the [Discord Developer Portal](https://discord.com/developers/applications)
-- **Intents** - Gateway intents your bot needs
-
-### Optional Options
-
-- **PreloadGuilds** - Preload guild cache on startup using REST (default: true with `DiscordBotOptions`, off with the builder unless you call `WithPreloadOnStart`)
-- **PreloadChannels** - Preload channel cache on startup using REST (default: true with `DiscordBotOptions`, off with the builder)
-- **PreloadMembers** - Preload member cache on startup using REST (default: false, requires `GuildMembers` intent)
-- **AutoLoadFullGuildData** - Automatically load complete guild data after `GUILD_CREATE` (default: true)
-- **DevelopmentMode** - Sync slash commands immediately on startup (default: false)
-- **DevelopmentGuildIds** - Guild IDs for development command sync
-- **SynchronizationContext** - Thread context for UI marshaling (see [UI Binding](#ui-binding))
-- **MinimumLogLevel** - Minimum log level to emit (default: `LogLevel.Trace`)
-- **LogSink** - Optional log sink to mirror logs to your application
-- **EnableGatewayDebug** - Log outgoing gateway payloads at Debug level. Identify and Resume payloads are hidden because they carry your token
-
-## Gateway Intents
-
-Intents control what events your bot receives:
+Never write a real token into code you share. Read it from an environment variable or a file:
 
 ```csharp
-// Minimal intents
-var intents = DiscordIntents.Guilds;
+string token = Environment.GetEnvironmentVariable("DISCORD_TOKEN")
+    ?? throw new InvalidOperationException("Set the DISCORD_TOKEN environment variable.");
 
-// Multiple intents
-var intents = DiscordIntents.Guilds
+var bot = DiscordBot.NewBuilder().WithToken(token).Build();
+```
+
+## Where every setting is explained
+
+| You want to | Page |
+|---|---|
+| See every builder method and option, with its default | [Bot Options Reference](Bot-Options-Reference) and [Bot Options Reference: Advanced](Bot-Options-Reference-Advanced) |
+| Send calls to a proxy, a host or a test server, or skip the system proxy | [Custom Addresses and Proxy](Custom-Addresses-and-Proxy) |
+| Forward Discord's events instead of handling them | [Raw Mode](Raw-Mode) |
+| Run client bots through your bot | [Server Hosting](Server-Hosting) |
+| Run many shards | [Sharding](Sharding) |
+| Read the application's flags (which privileged intents are on) | [Application Info](Application-Info) |
+
+## Gateway intents
+
+Intents tell Discord which events your bot wants. Ask only for what you use.
+
+```csharp
+// Just server events
+DiscordIntents intents = DiscordIntents.Guilds;
+
+// Server events, messages in servers, and the text of messages
+DiscordIntents more = DiscordIntents.Guilds
     | DiscordIntents.GuildMessages
     | DiscordIntents.MessageContent;
 
-// All non-privileged intents
-var intents = DiscordIntents.AllUnprivileged;
+// Every intent that doesn't need a switch in the Developer Portal
+DiscordIntents safe = DiscordIntents.AllUnprivileged;
 ```
 
-### Common Intents
+| Intent | What it gives you | Privileged |
+|---|---|---|
+| `Guilds` | Server, channel and role events | No |
+| `GuildMessages` | Message events in servers | No |
+| `MessageContent` | The text of messages | Yes |
+| `GuildMembers` | Members joining and leaving | Yes |
+| `DirectMessages` | Direct message events | No |
 
-| Intent | Purpose | Privileged |
-|--------|---------|-----------|
-| `Guilds` | Guild/channel/role events | No |
-| `GuildMessages` | Message events in guilds | No |
-| `MessageContent` | Access message content | Yes |
-| `GuildMembers` | Member join/leave events | Yes |
-| `DirectMessages` | DM events | No |
+A privileged intent must be switched on for your bot in the Developer Portal. If you don't pass `Intents`, the default is `Guilds | GuildMessages | DirectMessages | MessageContent`, which includes `MessageContent`, so switch that one on or pass your own. Without it, Discord closes the connection with code 4014 and the bot stops reconnecting.
 
-**Note:** Privileged intents must be enabled in the Discord Developer Portal. The default intents include `MessageContent`, so if you don't pass your own, enable it there. Without it, Discord closes the connection with code 4014 and the bot stops reconnecting.
+To check from code which privileged intents are switched on, see [Application Info](Application-Info).
 
-## UI Binding
+## UI binding
 
-SimpleDiscordNet supports live observable collections for UI frameworks like WPF, MAUI, and Avalonia. Configure the `SynchronizationContext` to marshal collection change notifications to the UI thread:
-
-### Using Builder API
+In a desktop app (WPF, MAUI, Avalonia) the library keeps live collections, such as `DiscordContext.LiveGuilds`, that your lists can bind to. Give the bot the UI thread's `SynchronizationContext` and it raises the collection's change notifications on that thread:
 
 ```csharp
-// Capture the UI thread's synchronization context
+// Build the bot on the UI thread, so SynchronizationContext.Current is the UI's
 var bot = DiscordBot.NewBuilder()
     .WithToken(token)
-    .WithIntents(intents)
-    .WithSynchronizationContext(SynchronizationContext.Current) // Capture current thread
+    .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMembers)
+    .WithSynchronizationContext(SynchronizationContext.Current)
     .Build();
 
 await bot.StartAsync();
 
-// Bind live collections to UI
 myListView.ItemsSource = DiscordContext.LiveGuilds.Values;
 myMemberList.ItemsSource = DiscordContext.GetLiveMembersForGuild(guildId);
 ```
 
-### Using Options API
+With options, set `SynchronizationContext = SynchronizationContext.Current`. Without it the collections still work, but change notifications can arrive on a background thread, which is fine for apps with no UI. In [raw mode](Raw-Mode) there is no cache, so there is nothing to bind.
 
-```csharp
-var options = new DiscordBotOptions
-{
-    Token = token,
-    Intents = DiscordIntents.Guilds | DiscordIntents.GuildMembers,
-    SynchronizationContext = SynchronizationContext.Current // Capture UI thread
-};
+## Preloading the cache
 
-var bot = DiscordBot.FromOptions(options);
-await bot.StartAsync();
-```
-
-### WPF Example
-
-```csharp
-public partial class MainWindow : Window
-{
-    public MainWindow()
-    {
-        InitializeComponent();
-
-        // Configure bot on UI thread
-        var bot = DiscordBot.NewBuilder()
-            .WithToken(token)
-            .WithIntents(intents)
-            .WithSynchronizationContext(SynchronizationContext.Current)
-            .Build();
-
-        _ = bot.StartAsync();
-
-        // Bind to live observable collection
-        GuildListBox.ItemsSource = DiscordContext.LiveGuilds.Values;
-    }
-}
-```
-
-### MAUI Example
-
-```csharp
-public partial class MainPage : ContentPage
-{
-    public MainPage()
-    {
-        InitializeComponent();
-
-        var bot = DiscordBot.NewBuilder()
-            .WithToken(token)
-            .WithIntents(intents)
-            .WithSynchronizationContext(SynchronizationContext.Current)
-            .Build();
-
-        _ = bot.StartAsync();
-
-        // Bind CollectionView to live members
-        MemberCollectionView.ItemsSource = DiscordContext.GetLiveMembersForGuild(guildId);
-    }
-}
-```
-
-**Benefits:**
-- **Automatic Updates**: UI reflects changes immediately as Discord events occur
-- **Thread-Safe**: All updates are marshaled to the UI thread
-- **Batch Operations**: Large updates (like 1000+ member chunks) fire single notifications
-- **No Polling**: No need to manually refresh or poll for changes
-
-**Without SynchronizationContext:**
-If you don't configure `SynchronizationContext`, observable collections still work but change notifications may fire on background threads. This is fine for non-UI scenarios or if you manually marshal updates.
-
-## Preloading Cache
-
-Control what gets preloaded on startup:
+The cache fills from Discord's events by itself. Preloading also reads servers, channels and members with REST calls at start, so they are there before their events arrive. It is **off** unless you ask, with the builder and with `DiscordBotOptions` alike.
 
 ```csharp
 var bot = DiscordBot.NewBuilder()
     .WithToken(token)
     .WithIntents(intents)
     .WithPreloadOnStart(
-        guilds: true,    // Preload guilds via REST
-        channels: true,  // Preload channels via REST
-        members: false   // Don't preload members (heavy operation)
-    )
+        guilds: true,    // read the server list
+        channels: true,  // read every server's channels
+        members: false)  // members are heavy; needs the GuildMembers intent
     .Build();
 ```
 
-**Notes:**
-- Preloading members requires the `GuildMembers` privileged intent
-- Large servers with 1000+ members may take significant time to preload
-- All entities are automatically cached from gateway events regardless of preload settings
+The same with options: `PreloadGuilds = true, PreloadChannels = true, PreloadMembers = false`.
 
-## Dependency Injection
+- Preloading members needs the `GuildMembers` privileged intent, and a server with thousands of members takes a while.
+- Raw mode ignores preloading, and so does a distributed coordinator (it runs no shard). See [Bot Options Reference](Bot-Options-Reference#cache) for the details.
 
-Register with ASP.NET Core:
+## Dependency injection
+
+Register the bot with your container. This sample uses ASP.NET Core's `IServiceCollection`:
 
 ```csharp
 services.AddSingleton<IDiscordBot>(provider =>
 {
     var options = new DiscordBotOptions
     {
-        Token = configuration["Discord:Token"],
-        Intents = DiscordIntents.Guilds | DiscordIntents.GuildMessages
+        Token = configuration["Discord:Token"]!,
+        Intents = DiscordIntents.Guilds | DiscordIntents.GuildMessages,
+        Services = provider // lets handler classes take services, see below
     };
     return DiscordBot.FromOptions(options);
 });
 ```
 
-### Services in Handlers
+Keep the token in a secret store or environment variable, not in a committed `appsettings.json`. A binding like this one reads it from `configuration`:
+
+```json
+{
+  "Discord": {
+    "Token": "set-me-from-a-secret-store"
+  }
+}
+```
+
+### Services in handlers
 
 Command, component and event classes can take services through their constructors. Pass your service provider to the bot, and the source generator does the rest, with no reflection.
 
@@ -223,36 +171,19 @@ public sealed class ShopCommands(IDatabase database, IDiscordBot bot)
 }
 ```
 
-`DiscordBot` and `IDiscordBot` are always available, even without `WithServices`. When building from options, set `Services`.
+`DiscordBot` and `IDiscordBot` are always available to a handler class, even without `WithServices`. When you build from options, set `Services`.
 
-Each handler class is created once, on first use, so treat it as a singleton. To use scoped services such as a database context, inject a factory and create a scope inside your handler.
+Each bot builds its own instance of a handler class the first time it uses it, so treat the class as a singleton. To use scoped services such as a database context, inject a factory and create a scope inside the handler.
 
-## Environment Variables
+## Common mistakes
 
-Store your token securely:
+- **No token, or the wrong intents.** The bot throws on `Build()`, or Discord closes the connection with 4014 (intent not switched on).
+- **Expecting preloaded servers.** Preloading is off by default. Wait for the events, or turn it on.
+- **Binding live collections from a background thread.** Pass `SynchronizationContext.Current` from the UI thread.
 
-```csharp
-var token = File.ReadAllText("token.txt").Trim();
-var options = new DiscordBotOptions
-{
-    Token = token,
-    Intents = DiscordIntents.Guilds
-};
-```
+## Next steps
 
-Or use `appsettings.json`:
-
-```json
-{
-  "Discord": {
-    "Token": "YOUR_BOT_TOKEN",
-    "Intents": "Guilds,GuildMessages"
-  }
-}
-```
-
-## Next Steps
-
-- [Commands](Commands) - Set up slash commands
-- [Events](Events) - Handle Discord events
-- [API Reference](API-Reference) - Detailed API documentation
+- [Bot Options Reference](Bot-Options-Reference) - every setting
+- [Commands](Commands) - slash commands
+- [Events](Events) - Discord events
+- [API Reference](API-Reference) - detailed API documentation

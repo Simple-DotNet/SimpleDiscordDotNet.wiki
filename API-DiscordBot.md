@@ -1,0 +1,294 @@
+# DiscordBot and IDiscordBot
+
+The bot object: every method that sends messages, manages servers, channels, members and roles, and reads the cache, plus its events.
+
+Part of the [API Reference](API-Reference). Guides: [Getting Started](Getting-Started), [Moderation](Moderation), [Permissions](Permissions).
+
+### DiscordBot
+
+`sealed class` : `IDiscordBot`
+
+Entry point for creating and running a Discord bot. Use `Builder` to configure. Guide: [Configuration](Configuration).
+
+**Properties**
+
+- `DiscordUser? BotUser { get; }` - The bot's own user object. Available after connection. Use this to identify if a message/event was triggered by the bot itself.
+- `ServerHosting? Hosting { get; }` - The built-in host for client bots, or null when it isn't turned on (builder.WithServerHosting).
+- `int IndexedServerCount { get; }` - Servers in the index.
+- `MessageQueueSettings MessageQueueDefaults { get; set; }` - Default settings for channels without their own. Change it any time; new queues use it.
+- `ICommandPermissions Permissions { get; }` - Manage custom per-guild command permissions at runtime. Allows registering permission checks that are evaluated before command execution.
+- `IRateLimitMonitor RateLimitMonitor { get; }` - Current rate limit state and totals, for monitoring and dashboards.
+- `long RawEventsDropped { get; }` - Raw events dropped because `RawEventQueueCapacity` events already waited for RawEventReceived and [OnRawEvent] handlers, since the bot was built.
+- `IReadOnlyList<string> ServerListNames { get; }` - The names of every server list.
+- `SessionStartLimit? SessionStarts { get; }` - How many fresh gateway logins the bot token has left, from Discord's last figure minus the logins this process made since.
+- `IReadOnlyList<ShardInfo> Shards { get; }` - The gateway connections this process runs, with their status, latency, guilds and event rates, ordered by shard ID.
+- `TrafficControl Traffic { get; }` - How the bot's REST calls share Discord's limits: rules per server and channel, priorities, and heavy servers that are held back.
+
+**Events**
+
+- `EventHandler<MessageQueueStoppedEvent>? MessageQueueStopped` - Raised when a channel's queue stops because Discord refused it (the bot may not post there, or the channel is gone), or because an unexpected error stopped it (StatusCode 0).
+- `EventHandler<RawGatewayEvent>? RawEventReceived` - Raised for every gateway dispatch, as Discord sent it, in raw mode and in normal mode.
+- `EventHandler<SessionStartsLowEvent>? SessionStartsLow` - Raised once per Discord reset period when the bot token's fresh gateway logins run low (5% of the total, or 5).
+- `EventHandler<ShardConnectionEvent>? ShardConnected` - A shard connected (READY). Code holding the bot gets this, and [OnShardConnected] handlers in the app's own or trusted assemblies.
+- `EventHandler<ShardConnectionEvent>? ShardDisconnected` - A shard lost its connection. The library reconnects by itself.
+- `EventHandler<ShardConnectionEvent>? ShardResumed` - A shard picked up its session again after a brief disconnect.
+- `EventHandler<StatisticsWarning>? StatisticsWarning` - Raised when a figure crosses a warning level: a shard near its gateway send limit, a slow or missed command reply, a REST call rate-limited, or too many refused calls.
+
+**Methods**
+
+- `int AddCommands(Assembly assembly)` - Adds the attribute commands, buttons, modals and autocomplete in an assembly loaded while the bot runs, such as a plugin, and registers its commands in the bot's servers (its one server with ForServer).
+- `Task AddReactionAsync(string channelId, string messageId, DiscordEmoji emoji, CancellationToken ct = default)` - Adds a reaction to a message using an Emoji object.
+- `Task AddReactionAsync(string channelId, string messageId, string emoji, CancellationToken ct = default)` - Adds a reaction to a message.
+- `Task AddReactionAsync(ulong channelId, ulong messageId, DiscordEmoji emoji, CancellationToken ct = default)` - Adds a reaction to a message using an Emoji object.
+- `Task AddReactionAsync(ulong channelId, ulong messageId, string emoji, CancellationToken ct = default)` - Adds a reaction to a message.
+- `Task AddRoleToMemberAsync(string guildId, string userId, string roleId, CancellationToken ct = default)` - Adds a role to a guild member. Requires MANAGE_ROLES permission.
+- `Task AddRoleToMemberAsync(ulong guildId, ulong userId, ulong roleId, CancellationToken ct = default)` - Adds a role to a guild member. Requires MANAGE_ROLES permission.
+- `Task AddThreadMemberAsync(string threadId, string userId, CancellationToken ct = default)` - Adds a member to a thread. Requires MANAGE_THREADS permission.
+- `bool AddToServerList(string name, ulong guildId)` - Adds a server to a named list, creating the list if needed. False if it was already there.
+- `bool AddToUserList(string name, ulong userId)` - Adds a user to a named list, creating the list if needed. False if they were already there.
+- `Task BanMemberAsync(string guildId, string userId, int? deleteMessageDays = default, CancellationToken ct = default, string? reason = default)` - Bans a member from the guild. Requires BAN_MEMBERS permission.
+- `Task<BulkBanResult?> BulkBanAsync(string guildId, IEnumerable<ulong> userIds, int? deleteMessageSeconds = default, CancellationToken ct = default, string? reason = default)` - Bans many users with as few requests as possible. Requires the Ban Members and Manage Guild permissions.
+- `Task<BulkBanResult?> BulkBanAsync(ulong guildId, IEnumerable<ulong> userIds, int? deleteMessageSeconds = default, CancellationToken ct = default, string? reason = default)` - Bans many users, removing duplicates and sending batches of 200, Discord's limit per request.
+- `Task<BulkDeleteResult> BulkDeleteMessagesAsync(string channelId, string[] messageIds, CancellationToken ct = default)` - Deletes many messages in a channel with as few requests as possible. Duplicate IDs are removed, and any number of IDs is sent in batches of 100, Discord's bulk delete limit.
+- `Task ClearGuildCommandsAsync(ulong guildId, CancellationToken ct = default)` - Removes all of this bot's commands from one server. Global commands are not affected.
+- `void ClearShardSharing(ulong guildId)` - Removes a server's own setting, so the all-servers setting applies there again.
+- `void ConfigureMessageQueue(ulong channelId, MessageQueueSettings settings)` - Sets how one channel's queue joins lines. Applies from the next time the queue is created: at once if it doesn't exist yet, otherwise after it empties and is removed (see IdleRemoveAfter).
+- `Task<DiscordEmoji?> CreateApplicationEmojiAsync(string name, string imageBase64, CancellationToken ct = default)` - Creates an emoji owned by your application.
+- `Task<DiscordAutoModerationRule?> CreateAutoModerationRuleAsync(string guildId, JsonElement rulePayload, CancellationToken ct = default)` - Creates an auto moderation rule from the JSON body Discord's "Create Auto Moderation Rule" takes.
+- `Task<DiscordChannel?> CreateCategoryAsync(string guildId, string name, CancellationToken ct = default)` - Creates a new category channel in a guild.
+- `Task<DiscordChannel?> CreateChannelAsync(string guildId, string name, ChannelType type, string? parentId = default, ChannelPermissionOverwrite[]? permissionOverwrites = default, CancellationToken ct = default)` - Creates a new channel in a guild.
+- `Task<DiscordChannel?> CreateChannelAsync(ulong guildId, string name, ChannelType type, ulong? parentId = default, ChannelPermissionOverwrite[]? permissionOverwrites = default, CancellationToken ct = default)` - Creates a new channel in a guild.
+- `Task<DiscordEmoji?> CreateEmojiAsync(string guildId, string name, string imageBase64, string[]? roles = default, CancellationToken ct = default)` - Creates a new emoji in a guild.
+- `Task<DiscordMessage?> CreateForumPostAsync(string channelId, string title, MessageBuilder message, int? autoArchiveMinutes = default, CancellationToken ct = default)` - Creates a post in a forum or media channel. The returned message's ChannelId is the new post's thread.
+- `Task<DiscordMessage?> CreateForumPostAsync(ulong channelId, string title, MessageBuilder message, int? autoArchiveMinutes = default, CancellationToken ct = default)` - Creates a post in a forum or media channel.
+- `Task<DiscordInvite?> CreateInviteAsync(string channelId, int? maxAge = default, int? maxUses = default, bool? temporary = default, bool? unique = default, CancellationToken ct = default)` - Creates an invite for a channel.
+- `Task<DiscordRole?> CreateRoleAsync(string guildId, string? name = default, ulong? permissions = default, int? color = default, bool? hoist = default, bool? mentionable = default, CancellationToken ct = default)` - Creates a new role in a guild.
+- `Task<DiscordRole?> CreateRoleAsync(ulong guildId, string? name = default, ulong? permissions = default, int? color = default, bool? hoist = default, bool? mentionable = default, CancellationToken ct = default)` - Creates a new role in a guild.
+- `Task<DiscordScheduledEvent?> CreateScheduledEventAsync(string guildId, JsonElement eventPayload, CancellationToken ct = default)` - Creates a guild scheduled event from the JSON body Discord's "Create Guild Scheduled Event" takes.
+- `Task<DiscordStageInstance?> CreateStageInstanceAsync(string channelId, string topic, int? privacyLevel = default, CancellationToken ct = default)` - Creates a stage instance.
+- `Task<DiscordSticker?> CreateStickerAsync(string guildId, string name, string description, string tags, byte[] file, string fileName, CancellationToken ct = default)` - Creates a sticker in a guild. Discord takes the sticker as an upload, so the file is sent as one.
+- `Task<DiscordChannel?> CreateTextChannelAsync(string guildId, string name, string? parentId = default, CancellationToken ct = default)` - Creates a new text channel in a guild.
+- `Task<DiscordChannel?> CreateThreadAsync(string channelId, string name, bool isPrivate = false, int? autoArchiveMinutes = default, CancellationToken ct = default)` - Creates a thread in a channel without a starting message.
+- `Task<DiscordChannel?> CreateThreadAsync(ulong channelId, string name, bool isPrivate = false, int? autoArchiveMinutes = default, CancellationToken ct = default)` - Creates a thread without a starting message.
+- `Task<DiscordChannel?> CreateThreadFromMessageAsync(string channelId, string messageId, string name, int? autoArchiveMinutes = default, CancellationToken ct = default)` - Starts a thread from an existing message.
+- `Task<DiscordChannel?> CreateThreadFromMessageAsync(ulong channelId, ulong messageId, string name, int? autoArchiveMinutes = default, CancellationToken ct = default)` - Starts a thread from a message.
+- `Task<DiscordChannel?> CreateVoiceChannelAsync(string guildId, string name, string? parentId = default, CancellationToken ct = default)` - Creates a new voice channel in a guild.
+- `Task<DiscordWebhook?> CreateWebhookAsync(string channelId, string name, string? avatarImage = default, CancellationToken ct = default)` - Creates a webhook in a channel and returns it, including its token.
+- `Task<DiscordMember?> DeafenMemberAsync(string guildId, string userId, CancellationToken ct = default)` - Deafens a guild member in voice channels (prevents them from hearing audio).
+- `Task<DiscordMember?> DeafenMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)` - Deafens a guild member in voice channels (prevents them from hearing audio).
+- `Task DeleteApplicationEmojiAsync(string emojiId, CancellationToken ct = default)` - Deletes an emoji owned by your application.
+- `Task DeleteAutoModerationRuleAsync(string guildId, string ruleId, CancellationToken ct = default)` - Deletes an auto moderation rule.
+- `Task DeleteChannelAsync(string channelId, CancellationToken ct = default)` - Deletes a channel.
+- `Task DeleteChannelAsync(ulong channelId, CancellationToken ct = default)` - Deletes a channel.
+- `Task DeleteChannelPermissionAsync(string channelId, string overwriteId, CancellationToken ct = default)` - Deletes a channel permission overwrite.
+- `Task DeleteEmojiAsync(string guildId, string emojiId, CancellationToken ct = default)` - Deletes a guild emoji.
+- `Task DeleteMessageAsync(string channelId, string messageId, CancellationToken ct = default)` - Deletes a message. Requires appropriate permissions.
+- `Task DeleteMessageAsync(ulong channelId, ulong messageId, CancellationToken ct = default)` - Deletes a message from a channel.
+- `Task DeleteRoleAsync(string guildId, string roleId, CancellationToken ct = default)` - Deletes a role from a guild.
+- `Task DeleteRoleAsync(ulong guildId, ulong roleId, CancellationToken ct = default)` - Deletes a role from a guild.
+- `Task DeleteScheduledEventAsync(string guildId, string eventId, CancellationToken ct = default)` - Deletes a guild scheduled event.
+- `bool DeleteServerList(string name)` - Removes a whole server list; its commands leave every server that had them. False if there was no such list.
+- `Task DeleteStageInstanceAsync(string channelId, CancellationToken ct = default)` - Deletes a stage instance.
+- `Task DeleteStickerAsync(string guildId, string stickerId, CancellationToken ct = default)` - Deletes a guild sticker.
+- `bool DeleteUserList(string name)` - Removes a whole user list. False if there was no such list.
+- `Task DeleteWebhookAsync(string webhookId, CancellationToken ct = default)` - Deletes a webhook.
+- `Task<DiscordMember?> DisconnectMemberFromVoiceAsync(string guildId, string userId, CancellationToken ct = default)` - Disconnects a guild member from voice channels by moving them to null channel.
+- `Task<DiscordMember?> DisconnectMemberFromVoiceAsync(ulong guildId, ulong userId, CancellationToken ct = default)` - Disconnects a guild member from voice channels by moving them to null channel.
+- `void Dispose()` - Disposes of managed resources. Prefer `DisposeAsync` when possible: this blocks the calling thread while queued messages are sent and the connections close.
+- `ValueTask DisposeAsync()` - Stops the bot and disposes of resources: the same as `StopAsync`, so a bot that is only disposed (await using) still sends its queued messages, puts back slow mode and closes its connections cleanly.
+- `Task<DiscordMessage?> EditMessageAsync(string channelId, string messageId, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Edits a message. Only works on messages sent by the bot.
+- `Task<DiscordMessage?> EditMessageAsync(ulong channelId, ulong messageId, MessageBuilder builder, CancellationToken ct = default)` - Edits a message using a MessageBuilder. Supports file attachments, embeds, and components.
+- `Task<DiscordMessage?> EditMessageAsync(ulong channelId, ulong messageId, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Edits a message. Only works on messages sent by the bot.
+- `Task<DiscordMessage?> EndPollAsync(string channelId, string messageId, CancellationToken ct = default)` - Ends a poll early and returns the updated message.
+- `Task<DiscordMessage?> EndPollAsync(ulong channelId, ulong messageId, CancellationToken ct = default)` - Ends a poll early.
+- `bool EnqueueMessage(ulong channelId, string text, ulong? guildId = default)` - Adds a line to a channel's message queue, which joins waiting lines into one message, so many short lines cost one call.
+- `IndexedServer? FindServerByLabel(string label)` - The server with this label, or null. See `SetServerLabel`.
+- `IReadOnlyList<IndexedServer> FindServersByName(string name, bool ignoreCase = true)` - Servers with this name. Always a list: names aren't unique, and owners rename servers, so keep IDs or labels rather than names.
+- `Task<DiscordMessage?> ForwardMessageAsync(string toChannelId, string fromChannelId, string messageId, CancellationToken ct = default)` - Forwards a message to another channel. The bot must be able to read the message.
+- `Task<DiscordMessage?> ForwardMessageAsync(ulong toChannelId, ulong fromChannelId, ulong messageId, CancellationToken ct = default)` - Forwards a message to another channel.
+- `static DiscordBot FromOptions(DiscordBotOptions options)` - Factory method for DI scenarios to create a bot instance from `DiscordBotOptions`.
+- `Task<IEnumerable<DiscordChannel>> GetActiveThreadsAsync(string guildId, CancellationToken ct = default)` - Gets a guild's active threads.
+- `Task<IEnumerable<DiscordChannel>> GetActiveThreadsAsync(ulong guildId, CancellationToken ct = default)` - Gets a guild's active threads.
+- `IReadOnlyList<ServerStatistics> GetAllServerStatistics()` - Figures for every server the bot has seen, except servers dropped after 10 minutes with nothing counted while no connection here has them.
+- `Task<IEnumerable<DiscordEmoji>> GetApplicationEmojisAsync(CancellationToken ct = default)` - Gets the emojis owned by your application, which work in every guild the bot is in.
+- `Task<ApplicationInfo?> GetApplicationInfoAsync(CancellationToken ct = default)` - Gets information about the bot's application.
+- `Task<IEnumerable<DiscordChannel>> GetArchivedThreadsAsync(string channelId, bool isPrivate = false, CancellationToken ct = default)` - Gets a channel's archived threads.
+- `Task<IEnumerable<DiscordChannel>> GetArchivedThreadsAsync(ulong channelId, bool isPrivate = false, CancellationToken ct = default)` - Gets a channel's archived threads.
+- `Task<DiscordAuditLog?> GetAuditLogAsync(string guildId, ulong? userId = default, int? actionType = default, ulong? before = default, ulong? after = default, int limit = 50, CancellationToken ct = default)` - Gets the audit log for a guild. Requires VIEW_AUDIT_LOG permission.
+- `Task<DiscordAuditLog?> GetAuditLogAsync(ulong guildId, ulong? userId = default, int? actionType = default, ulong? before = default, ulong? after = default, int limit = 50, CancellationToken ct = default)` - Gets the audit log for a guild. Requires VIEW_AUDIT_LOG permission.
+- `Task<IEnumerable<DiscordAutoModerationRule>> GetAutoModerationRulesAsync(string guildId, CancellationToken ct = default)` - Gets all auto moderation rules for a guild.
+- `ValueTask<DiscordChannel?> GetChannelAsync(string channelId, CancellationToken ct = default, bool useCache = true)` - Gets a channel by ID.
+- `ValueTask<DiscordChannel?> GetChannelAsync(ulong channelId, CancellationToken ct = default, bool useCache = true)` - Gets a channel by ID.
+- `Task<IEnumerable<DiscordInvite>> GetChannelInvitesAsync(string channelId, CancellationToken ct = default)` - Gets all invites for a channel.
+- `Task<IEnumerable<DiscordWebhook>> GetChannelWebhooksAsync(string channelId, CancellationToken ct = default)` - Gets all webhooks for a channel.
+- `Task<DiscordRole?> GetEveryoneRoleAsync(string guildId, CancellationToken ct = default)` - Gets the @everyone role for a guild.
+- `ValueTask<DiscordGuild?> GetGuildAsync(string guildId, CancellationToken ct = default, bool useCache = true)` - Gets a guild by id.
+- `ValueTask<DiscordGuild?> GetGuildAsync(ulong guildId, CancellationToken ct = default, bool useCache = true)` - Gets a guild by id.
+- `Task<DiscordBan?> GetGuildBanAsync(string guildId, string userId, CancellationToken ct = default)` - Gets a specific ban by user ID. Requires BAN_MEMBERS permission.
+- `Task<DiscordBan?> GetGuildBanAsync(ulong guildId, ulong userId, CancellationToken ct = default)` - Gets a specific ban by user ID. Requires BAN_MEMBERS permission.
+- `Task<IEnumerable<DiscordBan>> GetGuildBansAsync(string guildId, CancellationToken ct = default)` - Gets a list of banned users in the guild. Requires BAN_MEMBERS permission.
+- `Task<IEnumerable<DiscordBan>> GetGuildBansAsync(ulong guildId, CancellationToken ct = default)` - Gets a list of banned users in the guild. Requires BAN_MEMBERS permission.
+- `ValueTask<IEnumerable<DiscordChannel>> GetGuildChannelsAsync(DiscordGuild guild, CancellationToken ct = default, bool useCache = true)` - Gets channels of a guild.
+- `ValueTask<IEnumerable<DiscordChannel>> GetGuildChannelsAsync(string guildId, CancellationToken ct = default, bool useCache = true)` - Gets channels of a guild. The cache is used and refreshed only for a server this process runs (and has cached); for any other server the channels are always read from Discord and never kept.
+- `ValueTask<IEnumerable<DiscordChannel>> GetGuildChannelsAsync(ulong guildId, CancellationToken ct = default, bool useCache = true)` - Gets channels of a guild.
+- `Task<IEnumerable<DiscordInvite>> GetGuildInvitesAsync(string guildId, CancellationToken ct = default)` - Gets all invites for a guild.
+- `ValueTask<DiscordMember?> GetGuildMemberAsync(string guildId, string userId, CancellationToken ct = default, bool useCache = true)` - Gets a guild member by ID.
+- `ValueTask<DiscordMember?> GetGuildMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default, bool useCache = true)` - Gets a guild member by ID.
+- `ValueTask<IEnumerable<DiscordRole>> GetGuildRolesAsync(DiscordGuild guild, CancellationToken ct = default, bool useCache = true)` - Gets roles of a guild.
+- `ValueTask<IEnumerable<DiscordRole>> GetGuildRolesAsync(string guildId, CancellationToken ct = default, bool useCache = true)` - Gets roles of a guild. The cache is used and refreshed only for a server this process runs (and has cached); for any other server the roles are always read from Discord and never kept.
+- `ValueTask<IEnumerable<DiscordRole>> GetGuildRolesAsync(ulong guildId, CancellationToken ct = default, bool useCache = true)` - Gets roles of a guild.
+- `Task<IEnumerable<DiscordSticker>> GetGuildStickersAsync(string guildId, CancellationToken ct = default)` - Gets all stickers for a guild.
+- `Task<IEnumerable<DiscordWebhook>> GetGuildWebhooksAsync(string guildId, CancellationToken ct = default)` - Gets all webhooks for a guild.
+- `IndexedServer? GetIndexedServer(ulong guildId)` - A server from the bot's index: its name, shard and label. The index is kept from Discord's server events, so it works in raw mode too.
+- `ValueTask<DiscordMember?> GetMemberAsync(string guildId, string userId, CancellationToken ct = default, bool useCache = true)` - Gets a member from a guild by user ID.
+- `Task<DiscordMessage?> GetMessageAsync(string channelId, string messageId, CancellationToken ct = default)` - Gets a specific message from a channel.
+- `int GetMessageQueueLength(ulong channelId)` - Lines waiting in a channel's queue.
+- `Task<IEnumerable<DiscordMessage>> GetMessagesAsync(string channelId, int limit = 50, string? before = default, string? after = default, CancellationToken ct = default)` - Gets recent messages from a channel (up to 100).
+- `Task<IEnumerable<DiscordMessage>> GetMessagesAsync(ulong channelId, int limit = 50, ulong? before = default, ulong? after = default, CancellationToken ct = default)` - Gets recent messages from a channel (up to 100).
+- `Task<IEnumerable<DiscordMessage>> GetPinnedMessagesAsync(string channelId, CancellationToken ct = default)` - Gets all pinned messages in a channel.
+- `Task<IEnumerable<DiscordUser>> GetPollVotersAsync(string channelId, string messageId, int answerId, CancellationToken ct = default)` - Gets everyone who voted for a poll answer. Reading stops at a page that ends on the cursor it was asked with (a well-behaved server always moves on) and after 100,000 pages of 100; what was read until then is returned.
+- `Task<IEnumerable<DiscordUser>> GetPollVotersAsync(ulong channelId, ulong messageId, int answerId, CancellationToken ct = default)` - Gets everyone who voted for a poll answer.
+- `Task<int?> GetPruneCountAsync(string guildId, int days = 7, string[]? includeRoles = default, CancellationToken ct = default)` - Gets the number of members that would be pruned.
+- `Task<IEnumerable<DiscordUser>> GetReactionsAsync(string channelId, string messageId, string emoji, int limit = 25, CancellationToken ct = default)` - Gets users who reacted with a specific emoji (up to 100).
+- `Task<IEnumerable<DiscordUser>> GetReactionsAsync(ulong channelId, ulong messageId, string emoji, int limit = 25, CancellationToken ct = default)` - Gets users who reacted with a specific emoji (up to 100).
+- `IReadOnlyList<ulong> GetServerList(string name)` - The servers in a named list (a copy); empty if there is no such list.
+- `IReadOnlyList<string> GetServerListsFor(ulong guildId)` - The names of the server lists that hold this server, for example the features it paid for.
+- `ServerStatistics? GetServerStatistics(ulong guildId)` - Figures for one server: events, REST calls, 429s, response times and command replies.
+- `ShardInfo? GetShard(int shardId)` - One shard this process runs, or null if it doesn't run that shard.
+- `ShardInfo? GetShardForGuild(ulong guildId)` - The shard that receives a guild's events, worked out with Discord's formula (guild_id >> 22) % shard_count.
+- `ShardSharePermission GetShardSharing(ulong guildId)` - What handler code may see for a server: its own setting, else the all-servers one. 0 means DMs.
+- `BotStatistics GetStatistics()` - Figures for the shards this process runs and for the bot token: events per second, gateway sends, reconnects, REST calls, 429s, and logins left.
+- `ValueTask<DiscordUser?> GetUserAsync(string userId, CancellationToken ct = default, bool useCache = true)` - Gets a user by ID.
+- `ValueTask<DiscordUser?> GetUserAsync(ulong userId, CancellationToken ct = default, bool useCache = true)` - Gets a user by ID.
+- `IReadOnlyList<ulong> GetUserList(string name)` - The users in a named list (a copy); empty if there is no such list.
+- `IReadOnlyList<string> GetUserListsFor(ulong userId)` - The names of the user lists that hold this user.
+- `Task JoinThreadAsync(string threadId, CancellationToken ct = default)` - Joins a thread channel.
+- `Task KickMemberAsync(string guildId, string userId, CancellationToken ct = default, string? reason = default)` - Kicks a member from the guild. Requires KICK_MEMBERS permission.
+- `Task LeaveGuildAsync(string guildId, CancellationToken ct = default)` - Makes the bot leave a guild.
+- `Task LeaveGuildAsync(ulong guildId, CancellationToken ct = default)` - Makes the bot leave a guild.
+- `Task LeaveThreadAsync(string threadId, CancellationToken ct = default)` - Leaves a thread channel.
+- `Task<IEnumerable<DiscordMember>> ListGuildMembersAsync(DiscordGuild guild, int limit = 1000, string? after = default, CancellationToken ct = default)` - Lists members of a guild with pagination support.
+- `Task<IEnumerable<DiscordMember>> ListGuildMembersAsync(string guildId, int limit = 1000, string? after = default, CancellationToken ct = default)` - Lists members of a guild with pagination support. `after` is the ID of the last member of the page before (digits only; 0 is allowed, as in Discord's default).
+- `Task<IEnumerable<DiscordMember>> ListGuildMembersAsync(ulong guildId, int limit = 1000, string? after = default, CancellationToken ct = default)` - Lists members of a guild with pagination support.
+- `IDisposable MapAutocomplete(string path, string option, Func<InteractionContext, CancellationToken, ValueTask<IEnumerable<CommandChoice>>> handler)` - Suggests values while the user types in an option marked for autocomplete, in every server.
+- `IDisposable MapCommand(string path, Func<InteractionContext, CancellationToken, ValueTask> handler, bool autoDefer = true, bool ephemeral = false, IReadOnlyList<CommandCheck>? checks = default)` - Runs a handler for a slash command in every server. The path is the command's name, plus its group and subcommand if it has them: "ping", "mod ban" or "mod user ban".
+- `IDisposable MapComponent(string customIdPrefix, Func<InteractionContext, CancellationToken, ValueTask> handler, bool autoDefer = true, bool ephemeral = false, IReadOnlyList<CommandCheck>? checks = default)` - Runs a handler for buttons, select menus and modals whose custom ID starts with the prefix, in every server.
+- `IDisposable MapGuildAutocomplete(ulong guildId, string path, string option, Func<InteractionContext, CancellationToken, ValueTask<IEnumerable<CommandChoice>>> handler)` - Suggests values for an autocomplete option in one server only. See `MapAutocomplete`.
+- `IDisposable MapGuildCommand(ulong guildId, string path, Func<InteractionContext, CancellationToken, ValueTask> handler, bool autoDefer = true, bool ephemeral = false, IReadOnlyList<CommandCheck>? checks = default)` - Runs a handler for a slash command in one server only. See `MapCommand`.
+- `IDisposable MapGuildComponent(ulong guildId, string customIdPrefix, Func<InteractionContext, CancellationToken, ValueTask> handler, bool autoDefer = true, bool ephemeral = false, IReadOnlyList<CommandCheck>? checks = default)` - Runs a handler for buttons, select menus and modals in one server only. See `MapComponent`.
+- `IDisposable MapGuildMenuCommand(ulong guildId, MenuCommandType type, string name, Func<InteractionContext, CancellationToken, ValueTask> handler, bool autoDefer = true, bool ephemeral = false, IReadOnlyList<CommandCheck>? checks = default)` - Runs a handler for a user-menu or message-menu command in one server only. See `MapMenuCommand`.
+- `IDisposable MapMenuCommand(MenuCommandType type, string name, Func<InteractionContext, CancellationToken, ValueTask> handler, bool autoDefer = true, bool ephemeral = false, IReadOnlyList<CommandCheck>? checks = default)` - Runs a handler for a user-menu or message-menu command (right-click menu) in every server, found by its kind and name: Discord keeps names per kind, so a user menu, a message menu and a slash command may share a name and each has its own handler.
+- `Task<bool> MemberHasRoleAsync(string guildId, string userId, string roleId, CancellationToken ct = default)` - Checks if a member has a specific role. A user who isn't a member of the server (Discord answers 404) doesn't have it: the answer is false.
+- `Task<DiscordEmoji?> ModifyApplicationEmojiAsync(string emojiId, string name, CancellationToken ct = default)` - Renames an emoji owned by your application.
+- `Task<DiscordAutoModerationRule?> ModifyAutoModerationRuleAsync(string guildId, string ruleId, JsonElement rulePayload, CancellationToken ct = default)` - Modifies an auto moderation rule with the JSON body Discord's "Modify Auto Moderation Rule" takes (only the fields to change).
+- `Task<DiscordChannel?> ModifyChannelAsync(string channelId, string? name = default, int? type = default, string? parentId = default, int? position = default, string? topic = default, bool? nsfw = default, int? bitrate = default, int? userLimit = default, int? rateLimitPerUser = default, CancellationToken ct = default)` - Modifies a channel.
+- `Task<DiscordChannel?> ModifyChannelAsync(ulong channelId, string? name = default, int? type = default, ulong? parentId = default, int? position = default, string? topic = default, bool? nsfw = default, int? bitrate = default, int? userLimit = default, int? rateLimitPerUser = default, CancellationToken ct = default)` - Modifies a channel.
+- `Task ModifyChannelPositionsAsync(ulong guildId, IEnumerable<ChannelPosition> positions, CancellationToken ct = default, string? reason = default)` - Moves several channels in one request. Requires the Manage Channels permission.
+- `Task<DiscordUser?> ModifyCurrentUserAsync(string? username = default, string? avatarBase64 = default, CancellationToken ct = default)` - Modifies the bot's own username and/or avatar.
+- `Task<DiscordEmoji?> ModifyEmojiAsync(string guildId, string emojiId, string? name = default, string[]? roles = default, CancellationToken ct = default)` - Modifies a guild emoji.
+- `Task<DiscordGuild?> ModifyGuildAsync(string guildId, string? name = default, int? verificationLevel = default, int? defaultMessageNotifications = default, int? explicitContentFilter = default, string? afkChannelId = default, int? afkTimeout = default, string? ownerId = default, string? description = default, string? preferredLocale = default, CancellationToken ct = default)` - Modifies a guild's settings.
+- `Task<DiscordGuild?> ModifyGuildAsync(ulong guildId, string? name = default, int? verificationLevel = default, int? defaultMessageNotifications = default, int? explicitContentFilter = default, ulong? afkChannelId = default, int? afkTimeout = default, ulong? ownerId = default, string? description = default, string? preferredLocale = default, CancellationToken ct = default)` - Modifies a guild's settings.
+- `Task ModifyGuildMemberAsync(string guildId, string userId, ModifyGuildMemberRequest request, CancellationToken ct = default)` - Modifies a guild member.
+- `Task<DiscordMember?> ModifyGuildMemberAsync(string guildId, string userId, string? nick = default, IEnumerable<string>? roles = default, bool? mute = default, bool? deaf = default, DateTimeOffset? communicationDisabledUntil = default, string? channelId = default, CancellationToken ct = default)` - Modifies a guild member (nickname, roles, voice mute/deaf, timeout, etc).
+- `Task<DiscordMember?> ModifyGuildMemberAsync(ulong guildId, ulong userId, string? nick = default, IEnumerable<string>? roles = default, bool? mute = default, bool? deaf = default, DateTimeOffset? communicationDisabledUntil = default, ulong? channelId = default, CancellationToken ct = default)` - Modifies a guild member (nickname, roles, voice mute/deaf, timeout, etc).
+- `Task<DiscordRole?> ModifyRoleAsync(string guildId, string roleId, string? name = default, ulong? permissions = default, int? color = default, bool? hoist = default, bool? mentionable = default, CancellationToken ct = default)` - Modifies a role in a guild.
+- `Task<DiscordRole?> ModifyRoleAsync(ulong guildId, ulong roleId, string? name = default, ulong? permissions = default, int? color = default, bool? hoist = default, bool? mentionable = default, CancellationToken ct = default)` - Modifies a role in a guild.
+- `Task<IReadOnlyList<DiscordRole>> ModifyRolePositionsAsync(ulong guildId, IEnumerable<RolePosition> positions, CancellationToken ct = default, string? reason = default)` - Moves several roles in one request and returns all of the guild's roles. Requires the Manage Roles permission.
+- `Task<DiscordScheduledEvent?> ModifyScheduledEventAsync(string guildId, string eventId, JsonElement eventPayload, CancellationToken ct = default)` - Modifies a guild scheduled event with the JSON body Discord's "Modify Guild Scheduled Event" takes (only the fields to change).
+- `Task<DiscordStageInstance?> ModifyStageInstanceAsync(string channelId, string? topic = default, int? privacyLevel = default, CancellationToken ct = default)` - Modifies a stage instance.
+- `Task<DiscordSticker?> ModifyStickerAsync(string guildId, string stickerId, string? name = default, string? description = default, string? tags = default, CancellationToken ct = default)` - Modifies a guild sticker.
+- `Task ModifyWebhookAsync(string webhookId, string? name = default, string? avatarImage = default, CancellationToken ct = default)` - Modifies a webhook.
+- `Task<DiscordMember?> MoveMemberToVoiceChannelAsync(string guildId, string userId, string channelId, CancellationToken ct = default)` - Moves a guild member to a different voice channel. Member must be connected to voice.
+- `Task<DiscordMember?> MoveMemberToVoiceChannelAsync(ulong guildId, ulong userId, ulong channelId, CancellationToken ct = default)` - Moves a guild member to a different voice channel. Member must be connected to voice.
+- `Task<DiscordMember?> MuteMemberAsync(string guildId, string userId, CancellationToken ct = default)` - Mutes a guild member in voice channels.
+- `Task<DiscordMember?> MuteMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)` - Mutes a guild member in voice channels.
+- `static DiscordBot.Builder NewBuilder()` - Create a new builder instance for configuring the bot.
+- `Task PinMessageAsync(string channelId, string messageId, CancellationToken ct = default)` - Pins a message in a channel. Requires the PinMessages permission.
+- `Task PinMessageAsync(ulong channelId, ulong messageId, CancellationToken ct = default)` - Pins a message in a channel.
+- `Task<int?> PruneMembersAsync(string guildId, int days = 7, string[]? includeRoles = default, CancellationToken ct = default)` - Prunes inactive members from a guild.
+- `void RegisterGeneratedHandlers(IGeneratedManifest manifest)` - Registers generated handlers and definitions emitted by the source generator.
+- `Task RemoveAllReactionsAsync(string channelId, string messageId, CancellationToken ct = default)` - Removes all reactions from a message. Requires MANAGE_MESSAGES permission.
+- `Task RemoveAllReactionsAsync(ulong channelId, ulong messageId, CancellationToken ct = default)` - Removes all reactions from a message. Requires MANAGE_MESSAGES permission.
+- `Task RemoveAllReactionsForEmojiAsync(string channelId, string messageId, string emoji, CancellationToken ct = default)` - Removes all reactions for a specific emoji from a message. Requires MANAGE_MESSAGES permission.
+- `Task RemoveAllReactionsForEmojiAsync(ulong channelId, ulong messageId, string emoji, CancellationToken ct = default)` - Removes all reactions for a specific emoji from a message. Requires MANAGE_MESSAGES permission.
+- `int RemoveCommands(Assembly assembly)` - Removes the attribute handlers of an assembly, such as a plugin being unloaded, and takes its commands out of the bot's servers.
+- `bool RemoveFromServerList(string name, ulong guildId)` - Removes a server from a named list. False if it wasn't there. Thread-safe.
+- `bool RemoveFromUserList(string name, ulong userId)` - Removes a user from a named list. False if they weren't there. Thread-safe.
+- `Task RemoveOwnReactionAsync(string channelId, string messageId, string emoji, CancellationToken ct = default)` - Removes the bot's own reaction from a message.
+- `Task RemoveOwnReactionAsync(ulong channelId, ulong messageId, string emoji, CancellationToken ct = default)` - Removes the bot's own reaction from a message.
+- `Task RemoveRoleFromMemberAsync(string guildId, string userId, string roleId, CancellationToken ct = default)` - Removes a role from a guild member. Requires MANAGE_ROLES permission.
+- `Task RemoveRoleFromMemberAsync(ulong guildId, ulong userId, ulong roleId, CancellationToken ct = default)` - Removes a role from a guild member. Requires MANAGE_ROLES permission.
+- `Task RemoveThreadMemberAsync(string threadId, string userId, CancellationToken ct = default)` - Removes a member from a thread. Requires MANAGE_THREADS permission.
+- `Task<DiscordMember?> RemoveTimeoutMemberAsync(string guildId, string userId, CancellationToken ct = default, string? reason = default)` - Removes a timeout from a guild member.
+- `Task<DiscordMember?> RemoveTimeoutMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default, string? reason = default)` - Removes a timeout from a guild member.
+- `Task RemoveUserReactionAsync(string channelId, string messageId, string emoji, string userId, CancellationToken ct = default)` - Removes a user's reaction from a message. Requires MANAGE_MESSAGES permission.
+- `Task RemoveUserReactionAsync(ulong channelId, ulong messageId, string emoji, ulong userId, CancellationToken ct = default)` - Removes a user's reaction from a message. Requires MANAGE_MESSAGES permission.
+- `Task RestartWithShardCountAsync(int totalShards, bool force = false, CancellationToken ct = default)` - Stops every shard and starts them again with a new shard count, without restarting the bot.
+- `Task<IEnumerable<DiscordMember>> SearchMembersAsync(string guildId, string query, int limit = 100, CancellationToken ct = default)` - Finds members whose username or nickname starts with the query.
+- `Task<IEnumerable<DiscordMember>> SearchMembersAsync(ulong guildId, string query, int limit = 100, CancellationToken ct = default)` - Finds members whose username or nickname starts with the query.
+- `Task<IEnumerable<DiscordMessage>> SearchMessagesAsync(string guildId, string content, int limit = 25, CancellationToken ct = default)` - Searches a guild's messages. Needs the Read Message History permission and the Message Content intent.
+- `Task<IEnumerable<DiscordMessage>> SearchMessagesAsync(ulong guildId, string content, int limit = 25, CancellationToken ct = default)` - Searches a guild's messages.
+- `Task<DiscordMessage?> SendAttachmentAsync(DiscordChannel channel, string content, string fileName, ReadOnlyMemory<byte> data, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a message with a single attachment.
+- `Task<DiscordMessage?> SendAttachmentAsync(string channelId, string content, string fileName, ReadOnlyMemory<byte> data, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a message with a single attachment.
+- `Task<DiscordMessage?> SendAttachmentAsync(ulong channelId, string content, string fileName, ReadOnlyMemory<byte> data, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a message with a single attachment.
+- `Task<DiscordMessage?> SendDMAsync(string userId, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a direct message to a user by creating a DM channel and sending a message.
+- `Task<DiscordMessage?> SendDMAsync(ulong userId, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a direct message to a user by creating a DM channel and sending a message.
+- `Task SendEmbedAsync(string channelId, EmbedBuilder embed, CancellationToken ct = default)` - Sends an embed-only message to a channel.
+- `Task<DiscordMessage?> SendMessageAsync(DiscordChannel channel, MessageBuilder builder, CancellationToken ct = default)` - Sends a message using a MessageBuilder.
+- `Task<DiscordMessage?> SendMessageAsync(DiscordChannel channel, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a simple message to a channel with optional embed.
+- `Task<DiscordMessage?> SendMessageAsync(string channelId, MessageBuilder builder, CancellationToken ct = default)` - Sends a message using a MessageBuilder.
+- `Task<DiscordMessage?> SendMessageAsync(string channelId, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a simple message to a channel with optional embed.
+- `Task<DiscordMessage?> SendMessageAsync(ulong channelId, MessageBuilder builder, CancellationToken ct = default)` - Sends a message using a MessageBuilder.
+- `Task<DiscordMessage?> SendMessageAsync(ulong channelId, string content, EmbedBuilder? embed = default, CancellationToken ct = default)` - Sends a simple message to a channel with optional embed.
+- `Task SendMessageWithButtonsAsync(string channelId, string content, CancellationToken ct = default, params Button[] buttons)` - Sends a message with buttons to a channel.
+- `Task SendRawAsync(ulong guildId, int opcode, ReadOnlyMemory<byte> data, CancellationToken ct = default)` - Sends a gateway message on the connection that serves a guild: {"op": opcode, "d": data}.
+- `Task<RawRestResponse> SendRawRestAsync(HttpMethod method, string route, ReadOnlyMemory<byte> jsonBody = default, ulong? guildId = default, string? auditReason = default, CancellationToken ct = default)` - Sends a REST request the caller built, through the same rate limiter and retries as every other call, and returns Discord's reply as it came, error statuses included.
+- `Task SendRawToAllShardsAsync(int opcode, ReadOnlyMemory<byte> data, CancellationToken ct = default)` - Sends the same gateway message on every connection this process runs, for example a presence (opcode 3).
+- `Task SendRawToShardAsync(int shardId, int opcode, ReadOnlyMemory<byte> data, CancellationToken ct = default)` - Sends a gateway message on one shard's connection. See `SendRawAsync`.
+- `Task SetChannelPermissionAsync(string channelId, string targetId, int type, ulong allow, ulong deny, CancellationToken ct = default)` - Sets or updates a channel permission overwrite for a role or member.
+- `Task SetCompetingAsync(string name, string status = "online")` - Sets the bot's presence to "Competing in {name}".
+- `Task SetGameAsync(string name, string status = "online")` - Sets the bot's presence to "Playing {name}".
+- `Task SetGuildCommandsAsync(ulong guildId, IEnumerable<ApplicationCommandDefinition> commands, bool includeGenerated = false, CancellationToken ct = default)` - Replaces all of this bot's commands in one server with these, in one call. Commands not in the list are removed there.
+- `Task SetListeningAsync(string name, string status = "online")` - Sets the bot's presence to "Listening to {name}".
+- `Task SetNicknameAsync(string guildId, string nickname, CancellationToken ct = default)` - Updates the bot's nickname in a guild.
+- `Task SetPresenceAsync(PresenceStatus status, BotActivity[]? activities = default, long? since = default, bool afk = false)` - Full presence control using enum status.
+- `Task SetPresenceAsync(string status, BotActivity[]? activities = default, long? since = default, bool afk = false)` - Full presence control. Sets status and activities across all gateway connections, together.
+- `void SetServerLabel(ulong guildId, string? label)` - Gives a server a label of the program's own, such as a customer ID, replacing its old one; null removes it.
+- `void SetServerList(string name, IEnumerable<ulong> guildIds)` - Replaces a named server list, creating it if needed. Commands and menus marked with that list appear in the servers added and disappear from those removed, at once; only those servers' command lists are sent again.
+- `Task SetServerProfileAsync(ulong guildId, ServerProfileUpdate update, string? reason = default, CancellationToken ct = default)` - Changes how the bot looks in one server: nickname, avatar, banner and bio. Only what the update sets is sent.
+- `Task SetShardPresenceAsync(int shardId, string status, BotActivity[]? activities = default, long? since = default, bool afk = false)` - Sets the bot's presence on one shard's connection only. A bot's status is per connection, so every guild on that shard sees it.
+- `Task SetStatusAsync(PresenceStatus status)` - Sets the bot's online status (online, idle, dnd, invisible).
+- `Task SetStatusAsync(string status)` - Sets the bot's online status using a raw string.
+- `Task SetStreamingAsync(string name, string url, string status = "online")` - Sets the bot's presence to "Streaming {name}" with a Twitch/YouTube URL.
+- `void SetUserList(string name, IEnumerable<ulong> userIds)` - Replaces a named user list for [RequireUserList], creating it if needed. Thread-safe.
+- `Task SetWatchingAsync(string name, string status = "online")` - Sets the bot's presence to "Watching {name}".
+- `void ShareShardData(ulong guildId, ShardSharePermission permission)` - Lets handler code see some shard data for one server, through [ShardContext] parameters.
+- `void ShareShardDataWithAllServers(ShardSharePermission permission)` - Lets handler code see some shard data in every server without its own setting, and in DMs.
+- `void Start()` - Synchronous helper to start the bot. Prefer `StartAsync` in async contexts.
+- `Task StartAsync(CancellationToken cancellationToken = default)` - Starts the bot, connects to the gateway, and begins processing events. Calling it once the start has finished does nothing.
+- `Task StopAsync()` - Stops the bot and disposes of resources: the same as DisposeAsync. A StartAsync still running is cancelled and waited for first (up to 10 seconds), and a shard-count change waiting to start shards is cancelled.
+- `Task SyncGlobalCommandsAsync(CancellationToken ct = default)` - Sends the bot's global command list now: the commands registered globally (Global, [Global], [UserInstallable]).
+- `Task SyncSlashCommandsAsync(IEnumerable<string> guildIds, CancellationToken ct = default)` - Sends these servers' command lists now, the commands registered per server (PerServer, [ServerList], ForServer) that apply to each one.
+- `Task<DiscordMember?> TimeoutMemberAsync(string guildId, string userId, TimeSpan duration, CancellationToken ct = default, string? reason = default)` - Timeouts a guild member for a specified duration, counted from now on the bot's clock.
+- `Task<DiscordMember?> TimeoutMemberAsync(ulong guildId, ulong userId, TimeSpan duration, CancellationToken ct = default, string? reason = default)` - Timeouts a guild member for a specified duration, counted from now on the bot's clock: more than zero and at most 28 days.
+- `Task TriggerTypingAsync(string channelId, CancellationToken ct = default)` - Triggers the typing indicator in a channel. Lasts 10 seconds or until a message is sent.
+- `Task TriggerTypingAsync(ulong channelId, CancellationToken ct = default)` - Triggers the typing indicator in a channel. Lasts 10 seconds or until a message is sent.
+- `int TrustAssembly(Assembly assembly)` - Lets the owner-only handlers ([OnRawEvent], [OnShardConnected] and the rest) of an assembly loaded while the bot runs, such as a plugin (or a plugin loaded again after `RemoveCommands`), run on this bot, as Builder.TrustAssembly does at build time.
+- `Task UnbanMemberAsync(string guildId, string userId, CancellationToken ct = default, string? reason = default)` - Unbans a user from the guild. Requires BAN_MEMBERS permission.
+- `Task<DiscordMember?> UndeafenMemberAsync(string guildId, string userId, CancellationToken ct = default)` - Undeafens a guild member in voice channels (allows them to hear audio).
+- `Task<DiscordMember?> UndeafenMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)` - Undeafens a guild member in voice channels (allows them to hear audio).
+- `int UnmapGuild(ulong guildId)` - Removes every handler mapped for one server, for example when the bot leaves it.
+- `Task<DiscordMember?> UnmuteMemberAsync(string guildId, string userId, CancellationToken ct = default)` - Unmutes a guild member in voice channels.
+- `Task<DiscordMember?> UnmuteMemberAsync(ulong guildId, ulong userId, CancellationToken ct = default)` - Unmutes a guild member in voice channels.
+- `Task UnpinMessageAsync(string channelId, string messageId, CancellationToken ct = default)` - Unpins a message in a channel. Requires the PinMessages permission.
+- `Task UnpinMessageAsync(ulong channelId, ulong messageId, CancellationToken ct = default)` - Unpins a message in a channel. Requires the PinMessages permission.
+
+---
+
+### IDiscordBot
+
+`interface`
+
+The bot as an interface, for dependency injection and tests; `DiscordBot` implements it. Guide: [Getting Started](Getting-Started).
+
+`IDiscordBot` declares the same 111 members as `DiscordBot` listed above, with the same names and parameters. Use it where you want to inject or fake the bot.

@@ -1,226 +1,40 @@
-# Beginner's Guide to Discord Bots
+# Beginner's Guide
 
-Welcome! This guide will help you create your first Discord bot from scratch, even if you've never built one before.
+How a Discord bot works and how the pieces of SimpleDiscordDotNet fit together, for someone who has never built one.
 
-## Table of Contents
+## Before you start
 
-1. [What is a Discord Bot?](#what-is-a-discord-bot)
-2. [Prerequisites](#prerequisites)
-3. [Creating Your Bot Account](#creating-your-bot-account)
-4. [Setting Up Your Project](#setting-up-your-project)
-5. [Your First Bot](#your-first-bot)
-6. [Adding Slash Commands](#adding-slash-commands)
-7. [Working with Messages](#working-with-messages)
-8. [Responding to Events](#responding-to-events)
-9. [Common Patterns](#common-patterns)
-10. [Next Steps](#next-steps)
+- Follow [Getting Started](Getting-Started) first. It creates the bot in Discord, makes the project, and runs your first command. This page explains the ideas behind it and shows the next steps.
+- You need the .NET 10 SDK and basic C#: classes, methods and `async` and `await`.
 
-## What is a Discord Bot?
+## What is a Discord bot?
 
-A Discord bot is an automated program that runs on Discord servers. Bots can:
-- Respond to commands from users
-- Send messages automatically
-- Manage channels, roles, and members
-- React to events like users joining or messages being sent
-- Play music, run games, moderate content, and much more!
+A bot is a program that logs in to Discord with a token and then reacts to what happens. It can answer commands, send messages, manage channels, roles and members, and react to events such as someone joining. Your program runs on your computer or a server; Discord does not host it.
 
-## Prerequisites
+## The pieces
 
-Before you begin, you'll need:
+| Piece | What it is | Where to read more |
+|-------|-----------|--------------------|
+| The bot | The `DiscordBot` object you build with `DiscordBot.NewBuilder()`. It holds the connection | [Getting Started](Getting-Started) |
+| Intents | A list of the kinds of events you ask Discord to send. Fewer intents means less traffic. Three are "privileged": you must also switch them on in the Developer Portal | [Events](Events#required-intents) |
+| Slash commands | Commands users type, such as `/ping`. You write a method with `[SlashCommand]`; the library registers it for you | [Commands](Commands) |
+| Components | Buttons, select menus and forms (modals) in messages | [Components](Components) |
+| Events | Things that happen: a message, a new member, a channel change | [Events](Events) |
+| Entities | C# objects for servers, channels, members, messages and roles | [Entities](Entities) |
+| Embeds | Rich messages with a title, colour and fields | [Embeds](Embeds) |
 
-1. **.NET SDK 10.0 or newer**
-   - Download from [dotnet.microsoft.com](https://dotnet.microsoft.com/download)
-   - Verify installation: Open a terminal and type `dotnet --version`
-
-2. **A code editor**
-   - Visual Studio 2022, VS Code, or Rider
-   - Any text editor works, but IDEs provide better autocomplete and debugging
-
-3. **A Discord account**
-   - Sign up at [discord.com](https://discord.com) if you don't have one
-
-## Creating Your Bot Account
-
-### Step 1: Go to the Discord Developer Portal
-
-1. Visit [discord.com/developers/applications](https://discord.com/developers/applications)
-2. Click "New Application" in the top right
-3. Give your application a name (e.g., "My First Bot")
-4. Click "Create"
-
-### Step 2: Create a Bot User
-
-1. Click on "Bot" in the left sidebar
-2. Click "Add Bot" and confirm
-3. Under "Token", click "Reset Token" and copy it
-   - **⚠️ Important**: Keep this token secret! Anyone with it can control your bot
-
-### Step 3: Enable Intents
-
-Intents tell Discord what events your bot wants to receive.
-
-1. Scroll down to "Privileged Gateway Intents"
-2. Enable these intents:
-   - ✅ **Server Members Intent** (to see guild members)
-   - ✅ **Message Content Intent** (to read message content)
-3. Click "Save Changes"
-
-### Step 4: Invite Your Bot to a Server
-
-1. Click on "OAuth2" > "URL Generator" in the left sidebar
-2. Under "Scopes", check:
-   - ✅ `bot`
-   - ✅ `applications.commands`
-3. Under "Bot Permissions", select the permissions your bot needs:
-   - For beginners, check "Administrator" (you can refine this later)
-4. Copy the generated URL at the bottom
-5. Open the URL in your browser and select a server to add the bot to
-
-## Setting Up Your Project
-
-### Step 1: Create a New Project
-
-Open a terminal and run:
-
-```bash
-mkdir MyDiscordBot
-cd MyDiscordBot
-dotnet new console
-```
-
-### Step 2: Install SimpleDiscordNet
-
-```bash
-dotnet add package SimpleDiscordDotNet
-```
-
-### Step 3: Store Your Token Securely
-
-**Never hardcode your token in your code!** Instead, use an environment variable or a configuration file.
-
-#### Option A: Environment Variable (Recommended)
-
-**Windows (PowerShell):**
-```powershell
-$env:DISCORD_TOKEN = "your_token_here"
-```
-
-**Linux/macOS:**
-```bash
-export DISCORD_TOKEN="your_token_here"
-```
-
-#### Option B: Configuration File
-
-Create a file named `appsettings.json`:
-
-```json
-{
-  "Discord": {
-    "Token": "your_token_here"
-  }
-}
-```
-
-Add to your `.csproj`:
-```xml
-<ItemGroup>
-  <None Update="appsettings.json">
-    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-  </None>
-</ItemGroup>
-```
-
-**⚠️ Add `appsettings.json` to `.gitignore` if using Git!**
-
-## Your First Bot
-
-Replace the contents of `Program.cs` with:
+## A simple example: three commands
 
 ```csharp
 using SimpleDiscordNet;
-using SimpleDiscordNet.Events;
-
-// Get token from token.txt file
-string? token = File.ReadAllText("token.txt").Trim();
-if (string.IsNullOrEmpty(token))
-{
-    Console.WriteLine("Error: token.txt not found or empty!");
-    return;
-}
-
-// Create and configure the bot
-var bot = DiscordBot.NewBuilder()
-    .WithToken(token)
-    .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMessages | DiscordIntents.MessageContent)
-    .Build();
-
-// Log when bot connects
-DiscordEvents.Connected += (sender, e) =>
-{
-    Console.WriteLine("Bot connected! Press Ctrl+C to stop.");
-};
-
-// Start the bot
-await bot.StartAsync();
-
-// Keep the bot running
-await Task.Delay(Timeout.Infinite);
-```
-
-### Run Your Bot
-
-```bash
-dotnet run
-```
-
-You should see "Bot connected!" in the console. Your bot is now online! 🎉
-
-## Adding Slash Commands
-
-Slash commands are the modern way to interact with Discord bots. Let's create some!
-
-### Step 1: Create a Commands Class
-
-Create a new file `Commands.cs`:
-
-```csharp
 using SimpleDiscordNet.Commands;
-using SimpleDiscordNet.Primitives;
 
 public sealed class MyCommands
 {
     [SlashCommand("hello", "Say hello")]
     public async Task HelloAsync(InteractionContext ctx)
     {
-        await ctx.RespondAsync($"Hello, {ctx.User?.Username}! 👋");
-    }
-
-    [SlashCommand("ping", "Check if the bot is responsive")]
-    public async Task PingAsync(InteractionContext ctx)
-    {
-        await ctx.RespondAsync("Pong! 🏓");
-    }
-
-    [SlashCommand("serverinfo", "Get information about this server")]
-    public async Task ServerInfoAsync(InteractionContext ctx)
-    {
-        var guild = ctx.Guild;
-        if (guild == null)
-        {
-            await ctx.RespondAsync("This command only works in a server!");
-            return;
-        }
-
-        var embed = new EmbedBuilder()
-            .WithTitle(guild.Name)
-            .WithDescription($"Server ID: {guild.Id}")
-            .AddField("Owner", $"<@{guild.Owner_Id}>", inline: true)
-            .AddField("Members", guild.Members.Count.ToString(), inline: true)
-            .AddField("Channels", guild.Channels.Count.ToString(), inline: true)
-            .WithColor(0x5865F2);
-
-        await ctx.RespondAsync(embed: embed);
+        await ctx.RespondAsync($"Hello, {ctx.User?.Username}!");
     }
 
     [SlashCommand("echo", "Repeat your message")]
@@ -229,370 +43,138 @@ public sealed class MyCommands
     {
         await ctx.RespondAsync(message);
     }
+
+    [SlashCommand("serverinfo", "Get information about this server")]
+    public async Task ServerInfoAsync(InteractionContext ctx)
+    {
+        DiscordGuild? guild = ctx.Guild;
+        if (guild is null)
+        {
+            await ctx.RespondAsync("This command only works in a server.");
+            return;
+        }
+
+        EmbedBuilder embed = new EmbedBuilder()
+            .WithTitle(guild.Name)
+            .WithDescription($"Server ID: {guild.Id}")
+            .AddField("Owner", $"<@{guild.Owner_Id}>", inline: true)
+            .AddField("Channels", guild.Channels.Count.ToString(), inline: true)
+            .WithColor(DiscordColor.Blurple);
+
+        await ctx.RespondAsync(embed: embed);
+    }
 }
 ```
 
-### Step 2: Update Program.cs
+There is nothing to register and nothing to sync by hand. The source generator finds these methods when you build, and the bot sends the command list to Discord when it starts. The first parameter is always the `InteractionContext`; the rest become the command's options. With the default setting a new command can take up to an hour to appear; `.WithCommandRegistration(CommandRegistration.PerServer)` on the builder shows it at once ([Getting Started](Getting-Started#why-perserver)).
 
-The bot automatically discovers commands through source generation. No additional setup needed!
+## Reacting to events
 
-### Step 3: Sync Commands to Discord
-
-After starting your bot for the first time with commands, Discord needs to know about them. You have two options:
-
-#### Option A: Guild Commands (Fast, for development)
+An event is something that happened. Mark a method with the event's attribute, and the library calls it:
 
 ```csharp
-// After bot.StartAsync()
-await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID_HERE" });
-```
-
-Guild commands update instantly (perfect for testing).
-
-#### Option B: Global Commands (Slow, for production)
-
-```csharp
-// After bot.StartAsync()
-await bot.SyncGlobalCommandsAsync();
-```
-
-Global commands take up to 1 hour to update (use for production).
-
-**Complete example:**
-
-```csharp
-await bot.StartAsync();
-
-// Sync commands (do this once, or when you add/change commands)
-await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID_HERE" });
-Console.WriteLine("Commands synced!");
-
-await Task.Delay(Timeout.Infinite);
-```
-
-### Step 4: Try Your Commands!
-
-In Discord, type `/` and you should see your bot's commands appear!
-
-## Working with Messages
-
-### Sending Messages
-
-```csharp
-using SimpleDiscordNet.Context;
-
-// Get a channel from cache
-var channel = DiscordContext.GetChannel(channelId);
-if (channel != null)
-{
-    await channel.SendMessageAsync("Hello from code!");
-}
-```
-
-### Sending Embeds
-
-Embeds are rich, formatted messages:
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Welcome!")
-    .WithDescription("Thanks for joining our server")
-    .WithColor(0x00FF00) // Green
-    .AddField("Field Title", "Field Value", inline: false)
-    .WithFooter("Bot made with SimpleDiscordNet")
-    .WithTimestamp(DateTimeOffset.Now);
-
-await channel.SendMessageAsync("", embed);
-```
-
-### Sending Buttons
-
-```csharp
-// Button styles: 1 = primary, 2 = secondary, 3 = success, 4 = danger
-var message = new MessageBuilder()
-    .WithContent("Click the button below!")
-    .WithButton("Click me!", "my_button_id", style: 1);
-
-await channel.SendMessageAsync(message);
-```
-
-### Handling Button Clicks
-
-```csharp
-[ButtonHandler("my_button_id")]
-public async Task HandleButtonAsync(InteractionContext ctx)
-{
-    await ctx.FollowupAsync("You clicked the button! ✨");
-}
-```
-
-## Responding to Events
-
-Events let your bot react to things happening in Discord.
-
-### Message Created Event
-
-```csharp
+using SimpleDiscordNet.Commands;
 using SimpleDiscordNet.Events;
 
-// In your bot setup
-DiscordEvents.MessageCreated += async (sender, e) =>
+public sealed class Greeter
 {
-    // Ignore bot messages
-    if (e.Author.IsBot) return;
-
-    // Respond to mentions
-    if (e.Content.Contains($"<@{bot.BotUser?.Id}>"))
+    // Needs the GuildMembers intent (privileged)
+    [OnMemberJoined]
+    public async Task WelcomeAsync(MemberEvent e)
     {
-        await e.Channel.SendMessageAsync("You mentioned me!");
+        DiscordChannel? welcome = e.Guild.Channels.FirstOrDefault(c => c.Name == "welcome");
+        if (welcome is not null)
+            await welcome.SendMessageAsync($"Welcome to {e.Guild.Name}, {e.User.Username}!");
     }
-};
-```
 
-### Member Joined Event
-
-This event needs the privileged `GuildMembers` intent.
-
-```csharp
-DiscordEvents.MemberJoined += async (sender, e) =>
-{
-    var member = e.Member;
-    var guild = e.Guild;
-
-    // Find a welcome channel
-    var welcomeChannel = guild.Channels
-        .FirstOrDefault(c => c.Name == "welcome");
-
-    if (welcomeChannel != null)
+    // Needs the GuildMessages and MessageContent intents
+    [OnMessageCreated]
+    public async Task OnMessageAsync(MessageCreateEvent e)
     {
-        await welcomeChannel.SendMessageAsync(
-            $"Welcome to {guild.Name}, {member.User.Username}! 🎉"
-        );
+        if (e.Author.IsBot) return; // never answer bots, or two bots can loop forever
+        if (e.Content == "!ping")
+            await e.Channel.SendMessageAsync("Pong!");
     }
-};
-```
-
-### Role Added Event
-
-```csharp
-DiscordEvents.RoleCreated += (sender, e) =>
-{
-    Console.WriteLine($"New role created: {e.Role.Name}");
-};
-```
-
-## Common Patterns
-
-### Auto-Delete Messages After Delay
-
-```csharp
-[Ephemeral] // Only the person who ran the command sees the confirmation
-[SlashCommand("tempannounce", "Send a temporary announcement")]
-public async Task TempAnnounceAsync(InteractionContext ctx,
-    [CommandOption("message", "The message")] string message)
-{
-    // Send the message
-    var sent = await ctx.Channel!.SendMessageAsync(message);
-
-    // Confirm to user
-    await ctx.RespondAsync("Announcement sent! It will be deleted in 10 seconds.");
-
-    // Wait 10 seconds
-    await Task.Delay(TimeSpan.FromSeconds(10));
-
-    // Delete the message
-    await sent!.DeleteAsync();
 }
 ```
 
-### Role Menu with Buttons
+The intents go on the builder: `.WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMembers | DiscordIntents.GuildMessages | DiscordIntents.MessageContent)`. A missing intent does not give an error: Discord simply does not send the event. Every event is on the [Events](Events) page.
 
-```csharp
-[SlashCommand("rolemenu", "Create a role selection menu")]
-public async Task RoleMenuAsync(InteractionContext ctx)
-{
-    var message = new MessageBuilder()
-        .WithContent("Select roles to receive notifications:")
-        .WithButton("Get Updates", "role_updates", style: 1)
-        .WithButton("Get Events", "role_events", style: 3)
-        .WithButton("Get News", "role_news", style: 2);
+## A medium example: a button
 
-    await ctx.RespondAsync(message);
-}
-
-[Ephemeral]
-[ButtonHandler("role_updates")]
-public async Task RoleUpdatesAsync(InteractionContext ctx)
-{
-    var member = ctx.Member;
-    if (member == null) return;
-
-    ulong roleId = 123456789; // Your role ID
-    await member.AddRoleAsync(roleId);
-    await ctx.RespondAsync("Role added! ✅");
-}
-```
-
-### Moderator-Only Commands
-
-```csharp
-[Ephemeral]
-[RequirePermissions(PermissionFlags.KickMembers)] // Hides the command from everyone else
-[SlashCommand("kick", "Kick a user")]
-public async Task KickAsync(InteractionContext ctx,
-    [CommandOption("user", "User to kick")] DiscordMember target)
-{
-    await target.KickAsync();
-    await ctx.RespondAsync($"Kicked {target.DisplayName}.");
-}
-```
-
-## Next Steps
-
-Congratulations! You now know the basics of creating Discord bots. Here's what to learn next:
-
-### Try These Next
-
-**[Feature Examples](Feature-Examples)** shows every feature with a simple example and a more realistic one. Good first ones to try:
-
-- **Reply by returning** - `public string Ping() => "Pong!";`
-- **Cooldowns** - Add `[Cooldown(10)]` above a command
-- **Choice lists** - Use an enum as a parameter
-- **Yes or no questions** - `await ctx.ConfirmAsync("Are you sure?")`
-- **Forms** - Make a pop-up form from a simple class
-- **Welcome messages** - Add `[OnMemberJoined]` to a method
-
-### Intermediate Topics
-
-1. **[Working with Entities](Entities)** - Deep dive into channels, guilds, members, and more
-2. **[Commands](Commands)** - Advanced command patterns, modals, and select menus
-3. **[Events](Events)** - Complete list of all gateway events
-
-### Advanced Topics
-
-4. **[Configuration](Configuration)** - Dependency injection, logging, and advanced setup
-5. **[Sharding](Sharding)** - Scale your bot across multiple processes
-6. **[Rate Limit Monitoring](Rate-Limit-Monitoring)** - Monitor API usage and prevent rate limits
-
-### Resources
-
-- **[API Reference](API-Reference)** - Complete API documentation
-- **[FAQ](FAQ)** - Common questions and troubleshooting
-- **Discord Developer Portal** - [discord.com/developers/docs](https://discord.com/developers/docs)
-
-## Tips for Success
-
-1. **Start Small** - Build simple commands first, then add complexity
-2. **Test Locally** - Use a test server to avoid spamming your main server
-3. **Read Error Messages** - They usually tell you exactly what's wrong
-4. **Check Intents** - Many features require specific intents to be enabled
-5. **Use Ephemeral Responses** - Put `[Ephemeral]` on a handler so only the user sees its replies. Commands defer automatically, and Discord keeps whichever visibility the defer used
-6. **Join the Community** - Ask questions in Discord bot development servers
-
-## Common Issues
-
-### "Bot not responding to commands"
-- Make sure you called `SyncSlashCommandsAsync()` after adding commands
-- Guild commands update instantly; global commands take up to 1 hour
-- Check that your bot has the `applications.commands` scope
-
-### "Missing Access" errors
-- Verify your bot has the required permissions in Discord
-- Check that intents are enabled in the Developer Portal
-- Ensure the bot role is high enough in the role hierarchy
-
-### "Token is invalid"
-- Copy the token again from the Developer Portal
-- Make sure there are no extra spaces when setting the environment variable
-- Never share your token publicly!
-
-## Example: Complete Bot
-
-Here's a complete bot with multiple features:
+A message can carry buttons. The command sends the message; a second method with `[ButtonHandler]` runs when someone clicks:
 
 ```csharp
 using SimpleDiscordNet;
 using SimpleDiscordNet.Commands;
-using SimpleDiscordNet.Primitives;
-using SimpleDiscordNet.Context;
-using SimpleDiscordNet.Events;
 
-// Commands class
-public sealed class BotCommands
+public sealed class RoleMenu
 {
-    [SlashCommand("info", "Get bot information")]
-    public async Task InfoAsync(InteractionContext ctx)
+    private const ulong UpdatesRoleId = 123456789012345678; // your role's ID
+
+    [SlashCommand("rolemenu", "Post a button that gives a role")]
+    public async Task MenuAsync(InteractionContext ctx)
     {
-        var embed = new EmbedBuilder()
-            .WithTitle("Bot Information")
-            .WithDescription("A helpful Discord bot!")
-            .AddField("Servers", DiscordContext.Guilds.Count.ToString(), inline: true)
-            .AddField("Channels", DiscordContext.Channels.Count.ToString(), inline: true)
-            .WithColor(0x5865F2);
-
-        await ctx.RespondAsync(embed: embed);
-    }
-
-    [SlashCommand("poll", "Create a simple poll")]
-    public async Task PollAsync(InteractionContext ctx,
-        [CommandOption("question", "The poll question")] string question)
-    {
-        var embed = new EmbedBuilder()
-            .WithTitle("📊 Poll")
-            .WithDescription(question)
-            .WithColor(0xFFAA00);
-
-        var message = new MessageBuilder()
-            .WithEmbed(embed)
-            .WithButton("👍 Yes", "poll_yes", style: 3)
-            .WithButton("👎 No", "poll_no", style: 4);
+        MessageBuilder message = new MessageBuilder()
+            .WithContent("Want update notifications?")
+            .WithButton("Get Updates", "role_updates", style: 1); // 1 = primary, 2 = secondary, 3 = success, 4 = danger
 
         await ctx.RespondAsync(message);
     }
-}
 
-// Main program
-class Program
-{
-    static async Task Main()
+    [Ephemeral]
+    [ButtonHandler("role_updates")]
+    public async Task GiveRoleAsync(InteractionContext ctx)
     {
-        string? token = File.ReadAllText("token.txt").Trim();
-        if (string.IsNullOrEmpty(token))
-        {
-            Console.WriteLine("Error: token.txt not found or empty!");
-            return;
-        }
+        if (ctx.Member is null) return;
 
-        var bot = DiscordBot.NewBuilder()
-            .WithToken(token)
-            .WithIntents(DiscordIntents.Guilds | DiscordIntents.GuildMessages | DiscordIntents.GuildMembers | DiscordIntents.MessageContent)
-            .Build();
-
-        // Event: Bot connected
-        DiscordEvents.Connected += (sender, e) =>
-        {
-            Console.WriteLine($"✅ Connected as {bot.BotUser?.Username}");
-        };
-
-        // Event: New member joined
-        DiscordEvents.MemberJoined += async (sender, e) =>
-        {
-            var welcomeChannel = e.Guild.Channels.FirstOrDefault(c => c.Name == "welcome");
-            if (welcomeChannel != null)
-            {
-                await welcomeChannel.SendMessageAsync($"Welcome {e.Member.User.Username}! 🎉");
-            }
-        };
-
-        await bot.StartAsync();
-
-        // Sync commands (replace with your guild ID for testing)
-        await bot.SyncSlashCommandsAsync(new[] { "YOUR_GUILD_ID" });
-        Console.WriteLine("✅ Commands synced!");
-
-        await Task.Delay(Timeout.Infinite);
+        await ctx.Member.AddRoleAsync(UpdatesRoleId);
+        await ctx.RespondAsync("Role added!");
     }
 }
 ```
 
-Happy bot building! 🤖✨
+The bot needs the Manage Roles permission, and its own role must be above the role it gives. More on buttons: [Components](Components).
+
+## Sending a message from code
+
+```csharp
+using SimpleDiscordNet.Context;
+
+DiscordChannel? channel = DiscordContext.GetChannel(channelId);
+if (channel is not null)
+    await channel.SendMessageAsync("Hello from code!");
+```
+
+`DiscordContext` reads what the bot has in memory, so it finds a channel only after the bot has received it. See [Entity Cache and Preload](Entity-Cache-and-Preload).
+
+## Protect your token
+
+Never put the token in code or in a file you commit. Read it from an environment variable (`Environment.GetEnvironmentVariable("DISCORD_TOKEN")`), as [Getting Started](Getting-Started) does. If a token leaks, use **Reset Token** in the Developer Portal at once.
+
+## Common issues
+
+| Symptom | Likely cause |
+|---------|--------------|
+| The command does not appear | The bot was added without the `applications.commands` scope, or the default registration is still updating (up to an hour). Use `PerServer` while developing |
+| "Missing Access" or "Missing Permissions" | The bot lacks the permission in that server or channel, or its role is below the role it changes |
+| An event never runs | The intent is missing, or not switched on in the Developer Portal |
+| `e.Content` is empty | The `MessageContent` intent is missing |
+| "Token is invalid" | Copy the token again, with no spaces around it |
+| The bot connects and then stops with code 4014 | An intent is requested but not enabled in the Developer Portal |
+
+## Tips
+
+1. Start small, with one command, and add one feature at a time.
+2. Test in your own server, not a big one.
+3. Read the error text. It usually says what is wrong, and the build tells you when an attribute is used wrongly ([Generator Errors](Generator-Errors)).
+4. Ask only for the intents you use.
+5. Use `[Ephemeral]` on a command that should reply only to the person who used it.
+
+## Next steps
+
+- [Examples](Examples) for complete small bots
+- [Feature Examples](Feature-Examples) for a list of every feature with a simple and a realistic example
+- [Entities](Entities), [Commands](Commands), [Events](Events), [Embeds](Embeds), [Moderation](Moderation)
+- [Configuration](Configuration) for dependency injection and settings
+- [FAQ](FAQ) for common questions

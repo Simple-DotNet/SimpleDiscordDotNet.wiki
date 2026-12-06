@@ -1,268 +1,170 @@
 # Embeds
 
-Create rich, visually appealing embed messages with SimpleDiscordNet.
+Make rich messages with a title, colour, fields, images and a footer.
 
-## Quick Start
+## Before you start
 
-Use `EmbedBuilder` to create embeds:
+- An embed is built with `EmbedBuilder` and sent with a message: `channel.SendMessageAsync`, `ctx.RespondAsync` or `MessageBuilder`.
+- Embeds need no intent. The bot needs permission to send messages in the channel.
+- The library does not check Discord's size limits for you. See "Limits" below.
 
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Hello, World!")
-    .WithDescription("This is an embed message")
-    .WithColor(DiscordColor.Blue);
-
-await channel.SendMessageAsync("", embed);
-```
-
-## EmbedBuilder
-
-### Title and Description
+## A simple example
 
 ```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Bot Status")
-    .WithDescription("The bot is online and ready!");
-```
+using SimpleDiscordNet;
 
-### Colors
-
-Use predefined colors or create custom ones:
-
-```csharp
-// Predefined colors
-.WithColor(DiscordColor.Blue)
-.WithColor(DiscordColor.Red)
-.WithColor(DiscordColor.Green)
-.WithColor(DiscordColor.Gold)
-
-// Custom RGB color
-.WithColor(new DiscordColor(255, 100, 50))
-
-// Custom hex color
-.WithColor(DiscordColor.FromHex("#FF6432"))
-```
-
-### Fields
-
-Add multiple fields to organize information:
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Server Info")
-    .AddField("Members", "1,234", inline: true)
-    .AddField("Channels", "42", inline: true)
-    .AddField("Owner", "John#1234", inline: true);
-```
-
-**Inline fields** appear side-by-side (up to 3 per row).
-
-### Timestamps
-
-Add timestamps to embeds:
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Event Log")
-    .WithDescription("User joined the server")
-    .WithTimestamp(DateTimeOffset.Now);
-```
-
-### Footer
-
-Add footer text and icon:
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithFooter("Bot v1.0", "https://example.com/icon.png");
-```
-
-### Images and Thumbnails
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Image Example")
-    .WithImage("https://example.com/image.png")
-    .WithThumbnail("https://example.com/thumb.png");
-```
-
-### Author
-
-Add author information:
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithAuthor("John Doe", "https://example.com/avatar.png", "https://example.com");
-```
-
-### URL
-
-Make the title clickable:
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Visit our website")
-    .WithUrl("https://example.com");
-```
-
-## Complete Example
-
-```csharp
-var embed = new EmbedBuilder()
-    .WithTitle("Server Statistics")
-    .WithDescription("Here are the current server statistics")
-    .WithColor(DiscordColor.Blue)
-    .WithThumbnail(guild.GetIconUrl() ?? string.Empty)
-    .AddField("Total Members", guild.Member_Count?.ToString() ?? "Unknown", inline: true)
-    .AddField("Channels", guild.Channels.Count.ToString(), inline: true)
-    .AddField("Roles", guild.Roles?.Length.ToString() ?? "0", inline: true)
-    .AddField("Owner", $"<@{guild.Owner_Id}>", inline: true)
-    .WithFooter($"Server ID: {guild.Id}")
-    .WithTimestamp(DateTimeOffset.Now);
-
-await channel.SendMessageAsync("", embed);
-```
-
-## Embed Limits
-
-Discord enforces the following limits:
-
-- **Title**: 256 characters
-- **Description**: 4096 characters
-- **Fields**: 25 fields maximum
-- **Field name**: 256 characters
-- **Field value**: 1024 characters
-- **Footer**: 2048 characters
-- **Author name**: 256 characters
-- **Total characters**: 6000 characters across all fields
-
-## Colors Reference
-
-SimpleDiscordNet provides these predefined colors:
-
-```csharp
-DiscordColor.Default    // #000000
-DiscordColor.Blue       // #3498db
-DiscordColor.Green      // #2ecc71
-DiscordColor.Red        // #e74c3c
-DiscordColor.Gold       // #f1c40f
-DiscordColor.Orange     // #e67e22
-DiscordColor.Purple     // #9b59b6
-DiscordColor.Magenta    // #e91e63
-DiscordColor.DarkBlue   // #206694
-DiscordColor.DarkGreen  // #1f8b4c
-DiscordColor.DarkRed    // #992d22
-DiscordColor.DarkGold   // #c27c0e
-DiscordColor.LightGray  // #95a5a6
-DiscordColor.DarkGray   // #607d8b
-```
-
-## Using Embeds in Commands
-
-```csharp
-public class StatusCommands
+public sealed class HelloCommands
 {
-    [SlashCommand("status", "Check bot status")]
-    public async Task StatusAsync(InteractionContext context)
+    [SlashCommand("hello", "Say hello with an embed")]
+    public async Task HelloAsync(InteractionContext ctx)
     {
-        var embed = new EmbedBuilder()
-            .WithTitle("Bot Status")
-            .WithDescription("All systems operational")
-            .WithColor(DiscordColor.Green)
-            .AddField("Guilds", DiscordContext.Guilds.Count.ToString(), inline: true)
-            .WithTimestamp(DateTimeOffset.Now);
+        EmbedBuilder embed = new EmbedBuilder()
+            .WithTitle("Hello, world!")
+            .WithDescription("This is an embed message.")
+            .WithColor(DiscordColor.Blue);
 
-        await context.RespondAsync(embed: embed);
+        await ctx.RespondAsync(embed: embed);
     }
 }
 ```
 
-## Multiple Embeds
+Every `With...` and `AddField` method returns the builder, so you can chain them.
 
-Send up to 10 embeds in one message:
-
-```csharp
-var embed1 = new EmbedBuilder().WithTitle("First Embed");
-var embed2 = new EmbedBuilder().WithTitle("Second Embed");
-
-await channel.SendMessageAsync(new MessageBuilder().WithEmbeds(embed1, embed2));
-```
-
-## Embed with Text
-
-Combine regular text with embeds:
+## A medium example: a server info card
 
 ```csharp
-await channel.SendMessageAsync("Check out this information:", embed);
-```
+using SimpleDiscordNet;
+using SimpleDiscordNet.Entities;
 
-## User Profile Example
-
-```csharp
-public class ProfileCommands
+public static class ServerCard
 {
-    [SlashCommand("userinfo", "Get user information")]
-    public async Task UserInfoAsync(InteractionContext context, DiscordMember member)
-    {
-        DiscordUser user = member.User;
-
-        var embed = new EmbedBuilder()
-            .WithTitle($"{member.DisplayName}'s Profile")
-            .WithThumbnail(user.GetAvatarUrl() ?? user.GetDefaultAvatarUrl())
-            .WithColor(DiscordColor.Blue)
-            .AddField("Username", user.Username, inline: true)
-            .AddField("ID", user.Id.ToString(), inline: true)
-            .AddField("Joined Server", member.Joined_At ?? "Unknown", inline: true)
-            .AddField("Roles", member.Roles.Length.ToString(), inline: true)
-            .WithFooter($"Requested by {context.Username}")
-            .WithTimestamp(DateTimeOffset.Now);
-
-        await context.RespondAsync(embed: embed);
-    }
+    public static EmbedBuilder Create(DiscordGuild guild) => new EmbedBuilder()
+        .WithTitle(guild.Name ?? "Server")
+        .WithDescription("Here are the current server statistics.")
+        .WithColor(DiscordColor.Blurple)
+        .WithThumbnail(guild.GetIconUrl() ?? "https://example.com/default.png")
+        .AddField("Members", guild.Member_Count?.ToString() ?? "Unknown", inline: true)
+        .AddField("Channels", guild.Channels.Count.ToString(), inline: true)
+        .AddField("Owner", $"<@{guild.Owner_Id}>", inline: true)
+        .WithFooter($"Server ID: {guild.Id}")
+        .WithTimestamp(DateTimeOffset.UtcNow);
 }
 ```
 
-## Error Messages
+Send it with `await channel.SendMessageAsync("", ServerCard.Create(guild));` or, in a command, `await ctx.RespondAsync(embed: ServerCard.Create(guild));`.
 
-Use red embeds for errors:
+## What you can set
+
+| Method | What it does |
+|--------|--------------|
+| `WithTitle(text)`, `WithUrl(url)` | The bold title, and the address it links to |
+| `WithDescription(text)` | The main text. Markdown works |
+| `WithColor(color)` | The bar on the left (see Colours) |
+| `AddField(name, value, inline)` | A titled block. Inline fields sit side by side, up to 3 in a row. `AddFields(...)` adds several at once |
+| `WithFooter(text, iconUrl)` | Small text at the bottom |
+| `WithAuthor(name, url, iconUrl)` | A line above the title. The order is name, link, icon |
+| `WithThumbnail(url)` | A small picture at the top right |
+| `WithImage(url)` | A large picture below the text |
+| `WithTimestamp(time)` | A time shown next to the footer |
+
+Each has a `Clear...` method (`ClearFields`, `ClearFooter`, `ClearAuthor`, `ClearThumbnail`, `ClearImage`, `ClearTimestamp`) so you can reuse a builder.
 
 ```csharp
-var errorEmbed = new EmbedBuilder()
-    .WithTitle("❌ Error")
-    .WithDescription("You don't have permission to use this command.")
-    .WithColor(DiscordColor.Red);
-
-await context.RespondAsync(embed: errorEmbed);
+EmbedBuilder embed = new EmbedBuilder()
+    .WithAuthor("Release bot", url: "https://example.com", iconUrl: "https://example.com/icon.png")
+    .WithTitle("Version 2.0")
+    .WithUrl("https://example.com/releases")
+    .WithImage("https://example.com/banner.png")
+    .WithFooter("Posted by the release bot", "https://example.com/icon.png");
 ```
 
-To show an error only to the user, put `[Ephemeral]` on the command. See [Commands](Commands).
+## Colours
 
-## Success Messages
-
-Use green embeds for success:
+Pass any named colour, or make your own:
 
 ```csharp
-var successEmbed = new EmbedBuilder()
-    .WithTitle("✅ Success")
-    .WithDescription($"Successfully banned {user.Username}")
-    .WithColor(DiscordColor.Green);
+EmbedBuilder embed = new EmbedBuilder().WithTitle("Colours");
 
-await context.RespondAsync(embed: successEmbed);
+embed.WithColor(DiscordColor.Green);                 // a name
+embed.WithColor(DiscordColor.FromRgb(255, 100, 50)); // red, green, blue (0 to 255 each)
+embed.WithColor(DiscordColor.FromHex("#FF6432"));    // "#RRGGBB", "RRGGBB", "0xRRGGBB" or "#RGB"
+embed.WithColor(0xFF6432);                           // a number also converts
 ```
 
-## Best Practices
+`FromRgb` throws `ArgumentOutOfRangeException` for a value outside 0 to 255, and `FromHex` throws `FormatException` for a string that is not 3 or 6 hex digits. `DiscordColor.TryFromHex(text, out color)` returns `false` instead of throwing.
 
-1. **Use colors meaningfully** - Red for errors, green for success, blue for info
-2. **Keep descriptions concise** - Use fields for structured data
-3. **Add timestamps** - Help users understand when information was generated
-4. **Use inline fields** - For compact, side-by-side information
-5. **Include footers** - Add context or attribution
-6. **Add thumbnails** - Make embeds more visually appealing
-7. **Respect limits** - Stay within Discord's character limits
-8. **Use emojis sparingly** - Enhance readability without cluttering
+Common names (there are many more, such as the web colours Coral and Crimson):
 
-## Next Steps
+| Name | Colour | Name | Colour |
+|------|--------|------|--------|
+| `Blue` | #3498DB | `Green` | #2ECC71 |
+| `Red` | #E74C3C | `Yellow` | #F1C40F |
+| `Orange` | #E67E22 | `Purple` | #9B59B6 |
+| `Teal` | #1ABC9C | `Grey` | #95A5A6 |
+| `Blurple` | #5865F2 | `DiscordGreen` | #57F287 |
+| `DiscordRed` | #ED4245 | `DiscordYellow` | #FEE75C |
+| `Fuchsia` | #EB459E | `White`, `Black` | #FFFFFF, #000000 |
 
-- [Commands](Commands) - Use embeds in slash commands
-- [Events](Events) - Send embeds in response to events
-- [API Reference](API-Reference) - Full API documentation
+Note that names such as `Gold`, `DarkBlue` and `Magenta` are the web colours (#FFD700, #00008B, #FF00FF), not the Discord palette.
+
+## Ready-made embeds: `EmbedPresets`
+
+For the common cases, `EmbedPresets` gives you a finished builder that you can still change:
+
+```csharp
+await ctx.RespondAsync(embed: EmbedPresets.Success("The user was banned.", title: "Done"));
+await ctx.RespondAsync(embed: EmbedPresets.Error("You can't do that here."));
+```
+
+| Preset | Look |
+|--------|------|
+| `Success(message, title?)` | Green |
+| `Error(message, title?)` | Red |
+| `Warning(message, title?)` | Yellow |
+| `Info(message, title?)` | Blue |
+| `Loading(message)` | Blurple, with an hourglass |
+| `Help(title, description)` | Purple, with a timestamp |
+| `UserProfile(username, avatarUrl?)` | Teal, with the avatar as thumbnail |
+| `ServerInfo(serverName, iconUrl?)` | Green, with the icon as thumbnail |
+| `Announcement(title, description)` | Fuchsia, with a timestamp |
+| `List(title, items)` | Blurple |
+| `Quote(text, author)` | Grey, the text in quotes and the author in the footer |
+
+A title given to `Success`, `Error`, `Warning` and `Info` gets an icon in front of it.
+
+## Several embeds in one message
+
+```csharp
+EmbedBuilder first = new EmbedBuilder().WithTitle("First");
+EmbedBuilder second = new EmbedBuilder().WithTitle("Second");
+
+await channel.SendMessageAsync(new MessageBuilder().WithContent("Two embeds:").WithEmbeds(first, second));
+```
+
+A message holds at most 10 embeds (`DiscordLimits.EmbedsPerMessage`).
+
+## Limits
+
+Discord rejects embeds over its limits, and this library does not check them first. These are Discord's limits: title 256 characters, description 4096, 25 fields, field name 256, field value 1024, footer text 2048, author name 256, and **6000 characters in all** across one message's embeds. `DiscordLimits.EmbedCharacters` and `DiscordLimits.EmbedsPerMessage` hold the last two. Cut long text yourself before you add it.
+
+```csharp
+public static class EmbedText
+{
+    public static string Cut(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+}
+
+// embed.WithDescription(EmbedText.Cut(longText, 4096));
+```
+
+## Common mistakes
+
+- Giving `WithAuthor` the avatar as its second argument. The second is the link; the icon is the third.
+- Passing an empty string to `WithThumbnail` or `WithImage` when you have no picture. Skip the call instead.
+- Writing a field value longer than 1024 characters.
+- Using `new DiscordColor(255, 100, 50)`. The constructor takes one number; use `FromRgb`.
+
+## Next steps
+
+- [Commands](Commands) to use embeds in slash commands
+- [Components](Components) for buttons and menus under an embed
+- [Events](Events) to send embeds when something happens
