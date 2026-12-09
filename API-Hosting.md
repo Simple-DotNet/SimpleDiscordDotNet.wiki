@@ -18,6 +18,7 @@ The built-in host: other bots (clients) connect to it as if it were Discord and 
 
 - `string? CertificateFingerprint { get; }` - The SHA-256 fingerprint of the certificate the host serves now, as colon-separated hex pairs (as openssl prints it), such as "3A:F1:...".
 - `IReadOnlyList<HostedClientInfo> Clients { get; }` - The clients, without their keys.
+- `IReadOnlyList<HostedGuildCacheInfo> GuildCaches { get; }` - Diagnostic snapshots of the guild stores the host currently keeps, one per server. See [HostedGuildCacheInfo](#hostedguildcacheinfo); intended for tests, status tools and raw-mode development, not frequent polling.
 - `string GatewayAddress { get; }` - The gateway address clients connect to, such as wss://bots.example.com:9443/gateway.
 - `ServerHostingOptions Options { get; }` - The host's settings.
 - `string RestAddress { get; }` - The REST address clients use, such as https://bots.example.com:9443/api/v10.
@@ -35,6 +36,36 @@ The built-in host: other bots (clients) connect to it as if it were Discord and 
 - `static string NewClientKey()` - A new random client key: give it to a client as its bot token.
 - `bool RemoveClient(string clientKey)` - Removes a client and closes its connections; its commands leave its server, and what the host kept for it there (its interactions' tokens, the record of its messages, its hold on the bot's voice connection) is dropped, so a client added to the server later starts with none of it.
 - `HostedServer Server(ulong guildId)` - One server, scoped: its events, and REST calls with the same checks clients get.
+
+---
+
+### HostedGuildCacheInfo
+
+`sealed record`
+
+A diagnostic snapshot of one hosted server's guild cache, from `ServerHosting.GuildCaches`. It is intended for tests, status tools and raw-mode development; it is not a hot-path or production monitoring API. It contains counts only, never member identities or credentials. Each read snapshots the stores and decodes their area blobs, so do not poll it in a tight loop.
+
+**Properties**
+
+- `ulong GuildId` - The served server.
+- `bool StorePresent` - True while the host keeps data for it.
+- `bool Unavailable` - True while Discord says the server is unavailable; its data is kept but not served as current.
+- `bool MembersComplete` - True when every member page has been read.
+- `int MemberCount` - Members in the stored blocks.
+- `int Channels`, `Threads`, `Roles`, `Emojis`, `Stickers`, `ScheduledEvents`, `SoundboardSounds`, `StageInstances` - Rows in each stored area.
+- `long Generation` - Changes when a new `GUILD_CREATE` rebuilds the store.
+- `long LoginStoreHits` - Logins whose `GUILD_CREATE` came from the store.
+- `long LoginRestBuilds` - Logins that had to build the guild with Discord REST calls.
+- `long Op8Requests` - Op-8 member requests the host saw.
+- `long Op8StoreAnswers` - Op-8 requests answered from the store.
+- `long Op8Forwarded` - Op-8 requests passed to Discord instead.
+- `long MemberReadAttempts` - Full member reads started to complete the store.
+- `long MemberReadFailures` - Full member reads that failed and left the store incomplete.
+- `long EventsApplied` - Dispatches applied to the stored guild data.
+- `DateTimeOffset? LastMemberReadUtc` - When the last full member read finished successfully.
+- `DateTimeOffset? LastEventUtc` - When the last dispatch was applied to the stored guild data.
+
+Counters live for the host process; a guild's entry is removed with its client/store.
 
 ---
 
@@ -70,6 +101,8 @@ Settings for the built-in host, which lets other bots (clients) run through this
 - `int ResumeBufferBytes { get; init; }` - Bytes of events kept per session so a client can resume. Only events the client hasn't confirmed with a heartbeat are kept, so in steady use this holds the events of one heartbeat interval.
 - `TimeSpan ResumeWindow { get; init; }` - How long a client's session is kept after it disconnects, so it can resume without missing events.
 - `string? SelfSignedCertificatePath { get; init; }` - For a host without a certificate from a public authority: the host makes its own self-signed certificate and keeps it in this PFX file, which it creates (folders included) when missing.
+- `bool CacheGuildData { get; init; }` - Keep a live copy of each hosted server's data (guild, channels, threads, roles, emojis, stickers, scheduled events, soundboard sounds, stage instances and members) built from the bot's gateway events, and answer the client's login and whole-server member request from it. Small servers whose member list is complete are sent in `GUILD_CREATE`; otherwise the client gets the bot's member and its op 8 is answered from the store. A client of this library that asked for the member codec gets the members as binary columnar chunks; other clients get JSON chunks. The bot needs the Server Members intent. Default false.
+- `int MaxMemberAnswerBytes { get; init; }` - With `CacheGuildData`, the bytes of a stored member answer that may wait for one connection. A slow client isn't disconnected just because the roster is large; a larger answer goes to Discord instead. 0 turns store answers off. Default 64 MiB.
 - `IReadOnlyList<ulong> SharedEmojiIds { get; init; }` - Application emojis every client sees (read-only for them), by ID. A client sees these, the ones assigned to it (`AssignedIds`) and its own uploads; nothing else of the application's emojis.
 
 ---

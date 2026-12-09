@@ -26,7 +26,7 @@ That is all. The package holds the library and the source generator that finds y
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SimpleDiscordDotNet" Version="1.12.0" />
+    <PackageReference Include="SimpleDiscordDotNet" Version="1.13.0" />
   </ItemGroup>
 </Project>
 ```
@@ -183,7 +183,7 @@ Now that SimpleDiscordNet is installed:
 1. **[Create your first bot](Getting-Started)** - Follow the getting started guide
 2. **[Configure the Discord application](Getting-Started#1-create-the-bot-in-discord)** - Get your bot token and intents
 3. **[Write slash commands](Commands)** - Add functionality to your bot
-4. **[Changelog 1.12.0](Changelog-1.12.0)** - What changed, if you upgrade
+4. **[Changelog 1.13.0](Changelog-1.13.0)** - What changed, if you upgrade
 
 ---
 
@@ -223,11 +223,11 @@ If you get version conflicts:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SimpleDiscordDotNet" Version="1.12.0" />
+  <PackageReference Include="SimpleDiscordDotNet" Version="1.13.0" />
 </ItemGroup>
 ```
 
-Specify an explicit version number. If you upgrade from an earlier version, read [Changelog 1.12.0](Changelog-1.12.0) first.
+Specify an explicit version number. If you upgrade from an earlier version, read [Changelog 1.13.0](Changelog-1.13.0) first.
 
 ---
 

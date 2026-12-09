@@ -108,3 +108,11 @@ What a statistics warning is about. Guide: [Statistics](Statistics).
 - `InvalidRequestsHigh = 4` - 401, 403 and 429 replies passed 5,000 in 10 minutes, half of the 10,000 at which Discord blocks the IP address.
 
 ---
+
+### HostedGuildCacheInfo
+
+`sealed record`
+
+A diagnostic snapshot of one hosted guild store, from `ServerHosting.GuildCaches`. It reports store state, stored area counts and answer counters; it is intended for tests, status tools and raw-mode development, not as a hot-path or production monitoring API. See [API: Hosting](API-Hosting#hostedguildcacheinfo) and [Cache diagnostics](Server-Hosting#cache-diagnostics).
+
+---

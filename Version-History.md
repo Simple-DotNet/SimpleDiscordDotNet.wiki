@@ -1,11 +1,11 @@
 # Version History
 
-What changed in releases before 1.12.0, as written at the time of each release.
+What changed in releases before 1.13.0, as written at the time of each release.
 
 ## Before you start
 
 - This page is history. Names and behaviour may have changed since: for example `[GuildOnly]`, `WithDevelopmentMode` and `InteractionContext.ShardId` no longer exist. For what is current, read the page for the feature.
-- The latest release is described in [Changelog 1.12.0](Changelog-1.12.0), with what to change when you update. The release before it is described in [Changelog 1.11.0](Changelog-1.11.0).
+- The latest release is described in [Changelog 1.13.0](Changelog-1.13.0), with what to change when you update. The release before it is described in [Changelog 1.12.0](Changelog-1.12.0).
 
 ## Releases
 

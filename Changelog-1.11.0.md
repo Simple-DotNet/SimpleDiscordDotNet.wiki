@@ -1,6 +1,6 @@
 # Changelog 1.11.0
 
-What 1.11.0 added and changed compared with 1.10.17. This is an older release: the latest is described in [Changelog 1.12.0](Changelog-1.12.0), which says what to change when you update from 1.11.0. Some things named below no longer exist in 1.12.0 (for example `[GuildOnly]` and `[AllowInDMs]`); that page lists them.
+What 1.11.0 added and changed compared with 1.10.17. This is an older release: the latest is described in [Changelog 1.13.0](Changelog-1.13.0), with the intermediate [Changelog 1.12.0](Changelog-1.12.0) for what changed when you update from 1.11.0. Some things named below no longer exist in 1.13.0 (for example `[GuildOnly]` and `[AllowInDMs]`); the 1.12 page lists them.
 
 ## Before you update
 
@@ -58,5 +58,6 @@ What 1.11.0 added and changed compared with 1.10.17. This is an older release: t
 
 ## See also
 
-- [Changelog 1.12.0](Changelog-1.12.0), the latest release.
+- [Changelog 1.13.0](Changelog-1.13.0), the latest release.
+- [Changelog 1.12.0](Changelog-1.12.0), the previous release.
 - [Version History](Version-History), for releases before 1.11.0.

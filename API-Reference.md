@@ -1,6 +1,6 @@
 # API Reference
 
-Every public type of SimpleDiscordDotNet 1.12.0, one page per area. Each type has a one-line purpose, a link to the guide page that explains it with examples, and its members. These pages are lists: to learn how to use something, start with a guide ([Getting Started](Getting-Started), [Slash Commands](Slash-Commands), [Components](Components), [Events](Events)).
+Every public type of SimpleDiscordDotNet 1.13.0, one page per area. Each type has a one-line purpose, a link to the guide page that explains it with examples, and its members. These pages are lists: to learn how to use something, start with a guide ([Getting Started](Getting-Started), [Slash Commands](Slash-Commands), [Components](Components), [Events](Events)).
 
 Using the library for the first time? Read the guides first. Looking up a member or checking a signature? Find the type in the A to Z list at the end of this page.
 
@@ -42,12 +42,12 @@ Using the library for the first time? Read the guides first. Looking up a member
 
 - [REST: rate limits and traffic control](API-Rest) - How the bot's REST calls share Discord's limits: rate limit events and buckets, traffic rules per server and channel, and heavy-server handling.
 - [Sharding](API-Sharding) - Shards, the login budget and the helper types for sharding and shard-aware handlers.
-- [Statistics](API-Statistics) - Figures about the bot, its servers and its shards, and the warnings raised from them.
+- [Statistics](API-Statistics) - Figures about the bot, its servers and its shards, the warnings raised from them, and the hosted cache diagnostics.
 - [Hosting and message queues](API-Hosting) - The built-in host that lets other bots (clients) run through this bot, and the per-channel message queue.
 
-## What changed in 1.12.0
+## What changed in 1.13.0
 
-See the [1.12.0 changelog](Changelog-1.12.0) for new types, removed types and the changes that need code updates.
+See the [1.13.0 changelog](Changelog-1.13.0) for the hosted guild cache, diagnostics and the upgrade notes. There are no breaking changes in this release.
 
 ## A to Z
 
@@ -65,7 +65,7 @@ See the [1.12.0 changelog](Changelog-1.12.0) for new types, removed types and th
 
 **G** [GatewayRateLimitedEvent](API-Event-Payloads-More#gatewayratelimitedevent), [GatewaySendDroppedException](API-Rest#gatewaysenddroppedexception), [GeneratedEvents](API-Commands-Generated#generatedevents), [GeneratedRegistry](API-Commands-Generated#generatedregistry), [GenerateHelpAttribute](API-Command-Attributes#generatehelpattribute), [GlobalAttribute](API-Command-Attributes#globalattribute), [GuildEmojisUpdateEvent](API-Event-Payloads#guildemojisupdateevent), [GuildEvent](API-Events#guildevent), [GuildIntegrationsUpdateEvent](API-Event-Payloads#guildintegrationsupdateevent), [GuildJoinRequestCreatedEvent](API-Event-Payloads-More#guildjoinrequestcreatedevent), [GuildJoinRequestDeletedEvent](API-Event-Payloads-More#guildjoinrequestdeletedevent), [GuildJoinRequestUpdatedEvent](API-Event-Payloads-More#guildjoinrequestupdatedevent), [GuildMembersChunkEvent](API-Event-Payloads#guildmemberschunkevent), [GuildScheduledEventCreatedEvent](API-Event-Payloads-More#guildscheduledeventcreatedevent), [GuildScheduledEventDeletedEvent](API-Event-Payloads-More#guildscheduledeventdeletedevent), [GuildScheduledEventUpdatedEvent](API-Event-Payloads-More#guildscheduledeventupdatedevent), [GuildScheduledEventUserAddedEvent](API-Event-Payloads-More#guildscheduledeventuseraddedevent), [GuildScheduledEventUserRemovedEvent](API-Event-Payloads-More#guildscheduledeventuserremovedevent)
 
-**H** [HandlerInstances<T>](API-Commands-Generated#handlerinstancest), [HandlerServices](API-Commands-Runtime#handlerservices), [HeavyServerSettings](API-Rest#heavyserversettings), [HelpEntry](API-Commands-Runtime#helpentry), [HelpFormatter](API-Commands-Runtime#helpformatter), [HostedClientEmojis](API-Hosting#hostedclientemojis), [HostedClientEvent](API-Hosting#hostedclientevent), [HostedClientInfo](API-Hosting#hostedclientinfo), [HostedClientOwner](API-Hosting#hostedclientowner), [HostedServer](API-Hosting#hostedserver)
+**H** [HandlerInstances<T>](API-Commands-Generated#handlerinstancest), [HandlerServices](API-Commands-Runtime#handlerservices), [HeavyServerSettings](API-Rest#heavyserversettings), [HostedGuildCacheInfo](API-Hosting#hostedguildcacheinfo), [HelpEntry](API-Commands-Runtime#helpentry), [HelpFormatter](API-Commands-Runtime#helpformatter), [HostedClientEmojis](API-Hosting#hostedclientemojis), [HostedClientEvent](API-Hosting#hostedclientevent), [HostedClientInfo](API-Hosting#hostedclientinfo), [HostedClientOwner](API-Hosting#hostedclientowner), [HostedServer](API-Hosting#hostedserver)
 
 **I** [ICommandPermissions](API-Commands-Runtime#icommandpermissions), [IComponent](API-Components#icomponent), [IDiscordBot](API-DiscordBot#idiscordbot), [IDiscordContextOperations](API-Utilities#idiscordcontextoperations), [IGeneratedManifest](API-Commands-Generated#igeneratedmanifest), [IGeneratedManifestProvider](API-Commands-Generated#igeneratedmanifestprovider), [IndexedServer](API-Bot-Setup#indexedserver), [IntegrationCreatedEvent](API-Event-Payloads#integrationcreatedevent), [IntegrationDeletedEvent](API-Event-Payloads#integrationdeletedevent), [IntegrationUpdatedEvent](API-Event-Payloads#integrationupdatedevent), [InteractionContext](API-Commands-Runtime#interactioncontext), [InteractionCreateEvent](API-Interaction-Models#interactioncreateevent), [InteractionOption](API-Interaction-Models#interactionoption), [InteractionType](API-Interaction-Models#interactiontype), [InviteCreateEvent](API-Event-Payloads#invitecreateevent), [InviteDeleteEvent](API-Event-Payloads#invitedeleteevent), [IOwnerEventProvider](API-Event-Attributes#iownereventprovider), [IRateLimitMonitor](API-Rest#iratelimitmonitor)
 

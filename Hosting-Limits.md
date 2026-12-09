@@ -55,6 +55,7 @@ new ServerHostingOptions
 | `MaxJsonBodyBytes` | 4 MiB | 1 KiB to 1 GiB | A JSON body the host reads (a message, thread, webhook or interaction reply, a stage or soundboard call, an upload's `payload_json`, a client's commands or emojis) over it is refused with `413` before any of it is read. A value above `MaxRequestBytes` has no effect. It is not applied to your own code (`HostedServer`). |
 | `ResumeBufferBytes` | 256 KiB | 0 or more | The events kept per session so a client can resume. A client that missed more starts a new session, as with Discord. `0` turns resuming off. |
 | `MaxWaitingBytes` | 1 MiB | 64 KiB or more | The events that may wait for one connection, or for one `HostedServer`'s handlers. A client that falls this far behind is disconnected. |
+| `MaxMemberAnswerBytes` | 64 MiB | 0 or more | With `CacheGuildData`, the bytes of a stored member answer that may wait for one connection. A slow client isn't disconnected just because the answer is large; a larger roster is passed to Discord instead. `0` turns store answers off. |
 
 The `413` body is `{"message": "Request entity too large", "code": 40005}`, the shape Discord uses.
 
@@ -78,6 +79,8 @@ Request bodies are held in memory while they are read and answered. The host lim
 | `ClientInvalidRequestLimit` | 1,000 | Replies of `401`, `403` or `429` from Discord that one hosted server's calls may get in 10 minutes. Discord blocks the bot's IP address at 10,000 such replies in 10 minutes, so one client calling routes it isn't allowed must not use that up for every server. Calls still waiting count too. Past the limit the client gets `429` from the host, without a call to Discord, until the count drops. `0` turns it off. |
 | `ClientGatewayRequestsPerMinute` | 10 | Voice-state, member and soundboard requests (gateway opcodes 4, 8 and 31) one client may send a minute. They go out on the shard's connection, whose send budget (about 120 a minute) the bot and every server on that shard share. A client that sends more is disconnected with `4008` (rate limited), as Discord does, and resumes. |
 | `ClientLoginInterval` | 5 seconds | The shortest time between two logins of one client. A login sooner gets opcode 9 (invalid session), as Discord answers a bot that logs in too fast, and the client tries again. Resuming isn't limited. At least 1 second. |
+
+With [`CacheGuildData`](Server-Hosting#member-lists-behind-a-host), the host keeps a copy of each server's guild data. A whole-server member request is answered from that copy. It still counts against `ClientGatewayRequestsPerMinute` but uses none of the shard's send budget. A client of this library that asked for the member codec gets one binary columnar message per 1,000-member block; other clients get ordinary `GUILD_MEMBERS_CHUNK` events of at most 100 members each. The answer is streamed within `MaxMemberAnswerBytes` instead of `MaxWaitingBytes`, so a slow client isn't disconnected just because the roster is large; events that can wait (messages, member events) are held and sent after the answer, while interactions and voice updates go immediately. It still counts against `ResumeBufferBytes` like any other event. Requests for a query, named users or presences still go to Discord.
 
 ## Timing
 

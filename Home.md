@@ -4,7 +4,7 @@ A lightweight Discord bot library for .NET 10 with no extra packages. It talks t
 
 **New here?** Start with [Installation](Installation), then [Getting Started](Getting-Started), then the [Beginner's Guide](Beginners-Guide). Most bots only need the "Building your bot" part of this wiki; [Choosing Your Setup](Choosing-Your-Setup) tells you if yours needs more.
 
-**Updating from an older version?** Read the [1.12.0 changelog](Changelog-1.12.0) first: it lists the breaking changes and how to update your code.
+**Updating from an older version?** Read the [1.13.0 changelog](Changelog-1.13.0) first: it covers the hosted guild cache, diagnostics and the upgrade notes.
 
 ## A first bot
 

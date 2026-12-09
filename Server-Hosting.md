@@ -117,6 +117,53 @@ bot.Hosting.AddClient(
 3. From then on the client gets that server's events as they happen, and its REST calls go to the host, which checks them and forwards the allowed ones.
 4. If the connection drops, the client can resume within the resume window and miss nothing (see [Hosting Limits](Hosting-Limits)).
 
+## Member lists behind a host
+
+A client's `GUILD_CREATE` is built by the host. Without a store it holds only the bot's own member, plus whatever live member events have arrived since. `GetMembersInGuild`, `GetMember` and `Guild.Members` therefore start nearly empty, exactly as a direct bot without the Server Members intent would.
+
+With `CacheGuildData` the host keeps a live copy of each hosted server's data, built from the bot's gateway events:
+
+```csharp
+new ServerHostingOptions
+{
+    ListenAddress = "https://+:9443/",
+    PublicAddress = "https://bots.example.com:9443",
+    SelfSignedCertificatePath = "host-certificate.pfx",
+    CacheGuildData = true, // the bot needs the Server Members intent
+}
+```
+
+What happens:
+
+- **The login costs no Discord guild calls.** The host composes `GUILD_CREATE` from its copy: the guild, channels, threads, roles, emojis, stickers, scheduled events, soundboard sounds and stage instances are all in it.
+- **Small servers include every member.** When the member list is complete and the server has 250 members or fewer, `GUILD_CREATE` holds all of them, so a client's own member load finishes without a request.
+- **Large servers send the bot's member only.** The client asks for the rest the way it always does: `WithIntents(... | DiscordIntents.GuildMembers)` and `AutoLoadFullGuildData` on (the default), or its own op 8. A client that does not ask gets nothing; the store never pushes members at it.
+- **The member request never reaches the bot's shard.** The host reads the server's members page by page once, keeps them in blocks of 1,000, and answers the request from them. The client's nonce is copied into the answer, so its load completes and `GuildReady` fires as it does for a direct bot. It uses none of the shard's send budget but still counts against `ClientGatewayRequestsPerMinute`.
+- **Clients of this library get a compact answer.** They advertise a member codec when they log in; the host then sends each stored block as one binary columnar message. Other clients get ordinary `GUILD_MEMBERS_CHUNK` events of at most 100 members each. The answer is streamed within `MaxMemberAnswerBytes`; events that can wait are held and sent after it (interactions and voice updates go immediately), so an older chunk can't follow a newer event.
+- **Live changes are in the next answer.** A member who joined, changed or left, or a channel, role or thread that changed, is in the next login or member answer. A `GUILD_CREATE` the bot's shard sends later (a reconnect) rebuilds the copy.
+- **A request for a name query, a list of user IDs or presences** asks for something the store is not, and is passed to Discord unchanged.
+- **The bot needs the Server Members intent**, the same one a direct bot needs. Without it Discord refuses the read; the host logs a warning (once per server per ten minutes) and passes the request on, so the client still logs in normally.
+
+Default off: without it, every login reads the server over REST and every member request goes to Discord through the shared bot, as before.
+
+## Cache diagnostics
+
+For tests, status tools and raw-mode development, `bot.Hosting!.GuildCaches` returns one `HostedGuildCacheInfo` per guild store the host currently keeps:
+
+```csharp
+foreach (HostedGuildCacheInfo cache in bot.Hosting!.GuildCaches)
+{
+    logger.LogInformation(
+        "Server {Guild}: {Members} members, complete={Complete}, reads={Attempts}/{Failures}, "
+        + "op8 store/forwarded={StoreAnswers}/{Forwarded}, events={Events}",
+        cache.GuildId, cache.MemberCount, cache.MembersComplete,
+        cache.MemberReadAttempts, cache.MemberReadFailures,
+        cache.Op8StoreAnswers, cache.Op8Forwarded, cache.EventsApplied);
+}
+```
+
+It reports store state, stored area counts and answer counters only; it never returns member identities or credentials. Each read snapshots the stores and decodes their area blobs, so treat it as a diagnostic read, not a hot-path or production monitoring API. Counters live for the host process, and a guild's entry is removed with its client/store. The same data is exposed by callers such as Nebula's management status; a panel can only see the guild its credential is bound to.
+
 ## The pages of this section
 
 | Page | What it covers |
