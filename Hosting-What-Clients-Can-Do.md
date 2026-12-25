@@ -76,7 +76,7 @@ A hosted client's commands become **its server's commands**, next to the bot's o
 The host decides for each click or submit who gets it:
 
 - A **command** goes to the client when the client registered it, and to the bot when it is the bot's.
-- A **button, menu or form** on a message goes to whoever made the message: the host records the messages its clients make. When it has no record (a message from before the host started, say), the custom ID decides: the client gets it unless the bot itself handles that ID.
+- A **button, menu or form** on a message goes to whoever made the message: the host records the messages its clients make. When it has no record (a message from before the host started, say), or the client that made the message was removed, the custom ID decides: the client gets it unless the bot itself handles that ID.
 - A client can't put an ID the bot handles on its own buttons, menus or forms. The host refuses such a message, because a click would run the bot's handler.
 
 A client can reply to an interaction only if the host passed it to that client.

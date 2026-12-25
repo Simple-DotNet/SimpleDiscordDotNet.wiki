@@ -1,6 +1,6 @@
 # Changelog 1.12.0
 
-This is an older release. The latest is described in [Changelog 1.13.0](Changelog-1.13.0); this page describes what changed in 1.12.0.
+This is an older release. The latest is described in [Changelog 1.13.1](Changelog-1.13.1); this page describes what changed in 1.12.0.
 
 What is new in SimpleDiscordDotNet 1.12.0 compared with 1.11.0, what changed, and what you must change in your code when you update. Breaking changes are allowed in this release, so read the next two sections first. Updating from an older version than 1.11.0? Read [Changelog 1.11.0](Changelog-1.11.0) too.
 

@@ -1,5 +1,7 @@
 # Changelog 1.13.0
 
+The latest release is described in [Changelog 1.13.1](Changelog-1.13.1); this page describes what changed in 1.13.0.
+
 What is new in SimpleDiscordDotNet 1.13.0 compared with 1.12.0. This is an additive release: there are no breaking changes, and existing bots need no code changes. The hosted guild cache is opt-in.
 
 ## Before you update

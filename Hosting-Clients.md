@@ -81,7 +81,9 @@ A server has at most **one** client, because every client in a server would see 
 
 - Its connections are closed (close code 4004, authentication failed), and a login or resume already under way can't bring a session back.
 - Its commands leave the server (they are removed in the background).
-- What the host kept for it is dropped: the tokens of its interactions, the record of the messages it made, and its hold on the bot's voice connection. A client added to that server later starts with none of it.
+- What the host kept for it is dropped: the tokens of its interactions, and its hold on the bot's voice connection. A client added to that server later starts with none of it.
+- The messages it made stay in Discord, and no client owns them any more. A client added to that server later can edit them, and gets the clicks on their buttons and menus unless the bot itself handles that custom ID. So a client you remove and add again, with a new key say, keeps working with its old messages. If you give the server to a **different** customer, that customer's client can edit them too: delete them first if it shouldn't.
+- Removing a client doesn't change who owns the bot's own messages: a client added later can't edit them either. The host only knows this for messages from the last 7 days that were made after it started.
 - It returns `false` when no client has that key.
 
 ## Watching clients

@@ -1,6 +1,6 @@
 ### SimpleDiscordDotNet Wiki
 
-**[Home](Home)** *(v1.13.0)* · [Changelog 1.13.0](Changelog-1.13.0) · [Changelog 1.12.0](Changelog-1.12.0) · [Changelog 1.11.0](Changelog-1.11.0)
+**[Home](Home)** *(v1.13.1)* · [Changelog 1.13.1](Changelog-1.13.1) · [Changelog 1.13.0](Changelog-1.13.0) · [Changelog 1.12.0](Changelog-1.12.0) · [Changelog 1.11.0](Changelog-1.11.0)
 
 **Start here**
 - [Installation](Installation)

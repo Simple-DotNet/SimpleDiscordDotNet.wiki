@@ -1,6 +1,6 @@
 # API Reference
 
-Every public type of SimpleDiscordDotNet 1.13.0, one page per area. Each type has a one-line purpose, a link to the guide page that explains it with examples, and its members. These pages are lists: to learn how to use something, start with a guide ([Getting Started](Getting-Started), [Slash Commands](Slash-Commands), [Components](Components), [Events](Events)).
+Every public type of SimpleDiscordDotNet 1.13.1, one page per area. Each type has a one-line purpose, a link to the guide page that explains it with examples, and its members. These pages are lists: to learn how to use something, start with a guide ([Getting Started](Getting-Started), [Slash Commands](Slash-Commands), [Components](Components), [Events](Events)).
 
 Using the library for the first time? Read the guides first. Looking up a member or checking a signature? Find the type in the A to Z list at the end of this page.
 
@@ -44,6 +44,10 @@ Using the library for the first time? Read the guides first. Looking up a member
 - [Sharding](API-Sharding) - Shards, the login budget and the helper types for sharding and shard-aware handlers.
 - [Statistics](API-Statistics) - Figures about the bot, its servers and its shards, the warnings raised from them, and the hosted cache diagnostics.
 - [Hosting and message queues](API-Hosting) - The built-in host that lets other bots (clients) run through this bot, and the per-channel message queue.
+
+## What changed in 1.13.1
+
+No public types changed. See the [1.13.1 changelog](Changelog-1.13.1) for the server hosting fix.
 
 ## What changed in 1.13.0
 

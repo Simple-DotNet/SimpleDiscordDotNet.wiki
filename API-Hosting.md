@@ -34,7 +34,7 @@ The built-in host: other bots (clients) connect to it as if it were Discord and 
 - `ValueTask DisposeAsync()` - Stops listening and closes every client connection with a close frame (1001), waiting a few seconds for them to go.
 - `string ExportCertificatePem()` - The certificate the host serves now, without its private key, as PEM text. Save it to a .crt or .pem file and give it to clients, which trust the host with builder.WithHostCertificateFile(path).
 - `static string NewClientKey()` - A new random client key: give it to a client as its bot token.
-- `bool RemoveClient(string clientKey)` - Removes a client and closes its connections; its commands leave its server, and what the host kept for it there (its interactions' tokens, the record of its messages, its hold on the bot's voice connection) is dropped, so a client added to the server later starts with none of it.
+- `bool RemoveClient(string clientKey)` - Removes a client and closes its connections; its commands leave its server, and what the host kept for it there (its interactions' tokens, its hold on the bot's voice connection) is dropped, so a client added to the server later starts with none of it. A client added later can edit the messages it made, and gets the clicks on them unless the bot handles that custom ID.
 - `HostedServer Server(ulong guildId)` - One server, scoped: its events, and REST calls with the same checks clients get.
 
 ---

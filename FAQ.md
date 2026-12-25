@@ -21,9 +21,9 @@ The .NET 10 SDK. The library has no other package dependencies. See [Installatio
 
 Yes. The library is marked AOT and trim compatible. See [Performance](Performance-Optimizations#native-aot). The methods that take a raw JSON body (auto moderation rules and scheduled events) take a `JsonElement`, not your own classes.
 
-### Where do I see what changed in 1.13.0?
+### Where do I see what changed in 1.13.1?
 
-[Changelog 1.13.0](Changelog-1.13.0). Older releases: [Changelog 1.12.0](Changelog-1.12.0), [Changelog 1.11.0](Changelog-1.11.0) and [Version History](Version-History).
+[Changelog 1.13.1](Changelog-1.13.1). Older releases: [Changelog 1.13.0](Changelog-1.13.0), [Changelog 1.12.0](Changelog-1.12.0), [Changelog 1.11.0](Changelog-1.11.0) and [Version History](Version-History).
 
 ## Getting started
 
